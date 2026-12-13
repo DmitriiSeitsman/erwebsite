@@ -22,11 +22,33 @@ export function Skyline(){
         {[5,12,19,26,33,40].map(x=><path key={x} d={`M${x} 83v5h2v-5z m0 10v5h2v-5z`}/>)}
       </g>
       <g id="spire"><path d="M0 103V74H4V55H7L12 3L17 55H20V74H24V103M3 71H21M6 57H18M1 78H23M8 102V89Q12 82 16 89V102"/><circle cx="12" cy="64" r="3"/></g>
+      {/* One bank and raised leaf, reflected across the navigation channel. */}
+      <g id="palace-bank" strokeLinecap="round">
+        <path d="M531 85H574M531 88H566M531 98Q547 83 566 98M531 81H565"/>
+        {[535,541,547,553,559,565].map(x=>
+          <path key={x} strokeWidth=".85" d={`M${x} 81v4`}/>
+        )}
+        <path d="M564 103L566 91H580L582 103ZM565 91V86H581V91ZM567 96H579M572 96V103"/>
+        <circle cx="574" cy="85" r="2" fill="white"/>
+        <g transform="translate(574 85) rotate(-69)">
+          <path d="M0 0H46V3Q25 3 6 8H2ZM1 -4H46V0"/>
+          {[3,9,15,21,27,33,39,45].map(x=>
+            <path key={x} strokeWidth=".85" d={`M${x} -4V0`}/>
+          )}
+          <path strokeWidth=".9" d="M8 0L13 6L18 0L23 4.7L28 0L33 3.5L38 0"/>
+        </g>
+        {[542,562].map(x=><g key={x} transform={`translate(${x} 85)`}>
+          <path d="M0 0V-15M-3 -15Q0 -11 3 -15"/>
+          <circle cx="-3" cy="-17" r="1.5"/><circle cx="3" cy="-17" r="1.5"/>
+        </g>)}
+      </g>
     </defs>
-    {[0,48,96,267,315,363,411,483,531].map(x=><use key={x} href="#house" x={x}/>)}
+    {[0,48,96,267,315,363,411,483].map(x=><use key={x} href="#house" x={x}/>)}
     <use href="#spire" x="459"/>
     <path d="M144 103V72H160V65H174V44H170Q169 27 195 16V9H201V16Q227 26 226 44H222V65H236V72H267V103M198 9V0M195 4H201M178 44Q179 23 198 16Q217 24 218 44M189 44Q190 25 198 16Q207 25 207 44M170 44H226M172 48H224M172 62H224M159 75L198 61L237 75ZM158 78H238M156 99H240M144 83H160M236 83H267"/>
     {Array.from({length:8},(_,i)=><path key={i} d={`M${177+i*5.5} 49v12h2V49zM${163+i*9.5} 78v21h3V78z`}/>)}
-    <path d="M0 103H686M0 108H572M180 113H493M579 103V93L643 46L648 49L584 100M583 96L612 90L625 65M639 52L623 79L594 86M612 103V98H675"/>
+    <use href="#palace-bank"/>
+    <use href="#palace-bank" transform="translate(1240 0) scale(-1 1)"/>
+    <path d="M709 81V103H0M0 108H572M180 113H493M585 108H609M633 108H692M601 112H646"/>
   </svg>
 }
