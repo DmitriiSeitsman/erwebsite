@@ -1,0 +1,12 @@
+content:
+  - name: news
+    label: Новости
+    type: collection
+    path: content/news
+    format: json
+    filename: "{fields.slug}.json"
+    fields:
+      - {name: slug, label: Адрес, type: string, required: true}
+      - {name: title, label: Заголовок, type: string, required: true}
+      - {name: summary, label: Анонс, type: text, required: true}
+      - {name: body, label: Текст, type: text, required: true}
