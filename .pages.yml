@@ -10,3 +10,12 @@ content:
       - {name: title, label: Заголовок, type: string, required: true}
       - {name: summary, label: Анонс, type: text, required: true}
       - {name: body, label: Текст, type: text, required: true}
+      - {name: date, label: "Дата (ГГГГ-ММ-ДД)", type: string}
+      - name: cover
+        label: Обложка
+        type: select
+        options:
+          values:
+            - {value: "0", label: Форум}
+            - {value: "1", label: Волонтёры}
+            - {value: "2", label: Прогулка}
