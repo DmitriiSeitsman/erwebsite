@@ -63,7 +63,12 @@ if [[ ! -e $envfile ]]; then
 fi
 chmod 600 "$envfile"
 release=$base/releases/$sha
-install -d "$release/auth" "$release/src"
+install -d "$release/auth" "$release/auth/dist" "$release/src"
+install -m 644 auth/dist/{login.html,panel.html,panel.css,panel.js} "$release/auth/dist/"
+if ! grep -Fxq "EDITOR_ORIGIN=https://$host" "$envfile"; then
+  grep -q '^EDITOR_ORIGIN=' "$envfile" && fail 'EDITOR_ORIGIN mismatch'
+  printf 'EDITOR_ORIGIN=https://%s\n' "$host" >> "$envfile"
+fi
 install -m 644 auth/{api,editor,server}.mjs "$release/auth/"
 install -m 644 src/model.ts "$release/src/"
 previous=$(readlink "$base/current" || true)
@@ -91,5 +96,9 @@ if ! systemctl restart erwebsite-auth || ! curl -fsS --retry 8 --retry-connrefus
 fi
 rm -f "$backup"
 nginx_install auth/nginx.conf auth/https.conf
-curl --resolve "$host:443:127.0.0.1" -fsS "https://$host/health" | grep -qx erwebsite-auth
+for attempt in {1..12}; do
+  if curl --resolve "$host:443:127.0.0.1" --max-time 5 -fsS "https://$host/admin/" | grep 'Войти через GitHub' >/dev/null; then break; fi
+  [[ $attempt -lt 12 ]] || fail 'Check Nginx HTTPS and /admin/'
+  sleep 1
+done
 echo "Ready https://$host"
