@@ -11,7 +11,31 @@ key=${ER_SSH_KEY:?Set ER_SSH_KEY}
 node -e 'require("node:dns").lookup(process.argv[1], {all:true},(err,ips)=>{
   if(err||!ips.length||ips.some(i=>i.address!==process.argv[2])){console.error("Проверьте DNS",process.argv[1],process.argv[2]);process.exit(1)}
 })' "$host" "${target#*@}"
-sshcmd=(ssh -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=10 -i "$key")
+# Keep the Unix socket path short on macOS and private to this process.
+work=$(mktemp -d /tmp/erdeploy.XXXXXXXXXX)
+socket="$work/ssh"
+sshcmd=(ssh -S "$socket" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=35 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -i "$key")
+cleanup_deployment(){
+  if [[ -S "$socket" ]]; then
+    "$sshcmd[@]" -O exit "$target" >/dev/null 2>&1 || true
+  fi
+  rm -rf -- "$work"
+}
+trap cleanup_deployment EXIT
+print 'Проверяю соединение с VDS до сборки…'
+for attempt in 1 2; do
+  if "$sshcmd[@]" -M -N -f -o ControlPersist=300 "$target" 2>"$work/ssh.log"; then
+    break
+  fi
+  cat "$work/ssh.log" >&2
+  if [[ $attempt == 2 ]] || ! grep -Eiq 'timed out|timeout|connection reset' "$work/ssh.log"; then
+    print -u2 'SSH недоступен. Архив не отправлен, сервер не изменён.'
+    exit 1
+  fi
+  print 'Тайм-аут SSH. Повторю подключение через 5 секунд.'
+  sleep 5
+done
+"$sshcmd[@]" -O check "$target"
 gh api "repos/$repo" --jq '.permissions.admin' | grep -qx true
 git fetch "https://github.com/$repo.git" refs/heads/main
 sha=$(git rev-parse FETCH_HEAD)
@@ -19,8 +43,6 @@ if [[ -n ${ER_EXPECTED_TREE:-} && $(git rev-parse "$sha^{tree}") != "$ER_EXPECTE
   print 'После проверки main изменилась. Установка остановлена.'
   exit 1
 fi
-work=$(mktemp -d)
-trap 'rm -rf -- "$work"' EXIT
 mkdir "$work/source"
 git archive "$sha" | tar -xf - -C "$work/source"
 (
