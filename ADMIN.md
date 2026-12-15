@@ -20,3 +20,18 @@
 ## Публикация
 
 [Сравните ветки](https://github.com/DmitriiSeitsman/erwebsite/compare/main...editorial). Проверьте все изменения, откройте pull request в main и дождитесь успешной проверки build. Выберите Create a merge commit. Сохраните ветку editorial, обновите её из main после слияния. Проверьте результат после завершения GitHub Pages. Перед следующей локальной сессией обновите main через git pull --ff-only.
+
+## Вход через GitHub
+
+После подключения сервиса нажмите «Войти через GitHub» вверху панели. На телефоне кнопка обозначена стрелкой входа. Для отправки нужны права записи в DmitriiSeitsman/erwebsite. В редакторе откройте сохранённый черновик, проверьте его и нажмите «В редакцию» → «Записать в editorial». Публикация через pull request остаётся отдельной операцией.
+
+Сессия действует до часа в текущей вкладке. Перезагрузка страницы потребует повторного входа. Кнопка «Выйти» запрашивает отзыв токена GitHub. Черновики общие для браузерного профиля, включая разные учётные записи. На общем устройстве удалите свои черновики после работы.
+
+### Однократная настройка владельцем
+
+На Mac в актуальной main запустите `./auth/setup.command`. Понадобятся Node.js 24+, GitHub CLI с правами администратора репозитория и аккаунт Cloudflare с поддоменом workers.dev. Скрипт использует Wrangler 4.173.1, откроет вход Cloudflare и форму GitHub App, опубликует erwebsite-editor, запросит секрет через скрытый ввод, проверит начало входа, задаст переменную GitHub Actions EDITOR_API_URL и запустит Pages. Повторная настройка меняет ключ сессий.
+
+- Создайте частное GitHub App для своего аккаунта. Homepage URL — https://dmitriiseitsman.github.io/erwebsite/ и единственный Callback URL — https://dmitriiseitsman.github.io/erwebsite/admin/ с завершающим слешем. Отключите Webhook и авторизацию при установке. Оставьте срок действия токенов включённым.
+- Укажите только Contents (Read and write) и обязательные Metadata (Read-only). Выберите Install App → Only select repositories → erwebsite. Private key не нужен. В General скопируйте Client ID и создайте Client secret. Вводите секрет только в терминал.
+- В Worker хранятся CLIENT_ID, CLIENT_SECRET и случайный SESSION_KEY. В Pages передаётся только HTTPS-адрес Worker. Если переменная EDITOR_API_URL отсутствует, кнопка скрыта и сохраняется прежний локальный режим. При смене домена обновите origin, callback, адреса медиа и настройки приложения.
+- При изменениях сервиса используйте `npx wrangler@4.173.1 deploy -c auth/wrangler.toml` отдельно от публикации Pages. Для отключения уберите EDITOR_API_URL, пересоберите Pages, выключите Worker и отзовите доступ приложения в GitHub.

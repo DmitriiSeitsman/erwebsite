@@ -126,3 +126,9 @@
   .fields,.fields label,.fields>div{min-width:0}
   .desk .buttons{gap:5px}
 }
+.desk .bar .gh-auth{margin-left:auto;background:#e5efff;color:#0746c8;white-space:nowrap}
+.desk .bar .gh-auth+.visit{margin-left:0}
+@media(max-width:900px){
+  .desk .bar .gh-auth{padding:10px}
+  .desk .bar .gh-auth span{position:absolute;clip-path:inset(100%);height:1px;width:1px;overflow:hidden}
+}

@@ -56,3 +56,7 @@ backups/
 *.dump
 *.zip
 *.tar.gz
+
+# Local worker state
+.wrangler/
+.dev.vars*
