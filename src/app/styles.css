@@ -124,3 +124,8 @@ dialog::backdrop{background:#03163788}
   summary{padding:12px;font-size:13px}
 }
 @media(prefers-reduced-motion:reduce){.thumb img{transition:none}}
+.hero h1,.intro p{white-space:pre-line;overflow-wrap:anywhere}
+.agenda article{padding:18px 0;border-bottom:1px solid #dfe8f4}
+.agenda summary{min-height:0;padding:16px 0;color:var(--blue)}
+.agenda b,.resource{color:var(--blue)}
+body:has(.desk)>header,body:has(.desk)>footer{display:none}
