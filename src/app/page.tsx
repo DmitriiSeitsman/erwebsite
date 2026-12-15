@@ -2,7 +2,8 @@ import Link from 'next/link'
 import { ArrowRight,ArrowUpRight,MapPin,Users,HeartPulse,GraduationCap,Handshake,Leaf,Landmark } from 'lucide-react'
 import {getNews} from '../news'
 import {Cards,imageUrl} from './cards'
-import {Ribbon,Skyline} from './art'
+import {Skyline} from './skyline'
+import {Ribbon} from './art'
 
 const directions=[
   [Users,'Поддержка женщин и семьи','Встречи для родителей и обмен опытом между семьями Петербурга.'],

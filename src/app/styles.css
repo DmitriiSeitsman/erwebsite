@@ -23,7 +23,7 @@ header .wrap{padding:clamp(14px,1.3vw,24px) 0}
 .icon{justify-content:center;background:none;border:0;width:42px;height:42px;padding:0}
 .toggle{display:none}
 .hero{position:relative;background:linear-gradient(114deg,#fff,#e1f1ff);overflow:hidden}
-.intro{position:relative;z-index:1;padding:clamp(34px,3.8vw,72px) 0 clamp(98px,9vw,162px)}
+.intro{position:relative;z-index:1;padding:clamp(34px,3.8vw,72px) 0 clamp(98px,11vw,212px)}
 .location{gap:.4em;font-size:clamp(15px,1.35vw,22px);font-weight:700}
 .hero h1{margin:.34em 0;letter-spacing:-.046em}
 .intro p{font-size:clamp(18px,1.73vw,28px);line-height:1.32;letter-spacing:-.02em}
@@ -35,7 +35,7 @@ header .wrap{padding:clamp(14px,1.3vw,24px) 0}
 .scene img{position:absolute;right:0;width:78%;height:100%;object-fit:cover;object-position:72% 39%;mask-image:linear-gradient(90deg,transparent 4%,#0001 16%,#000b 33%,black 46%)}
 .scene:after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,#fff 0%,transparent 24%);width:80%;mask-image:linear-gradient(90deg,black 65%,transparent)}
 .ribbon,.skyline{position:absolute;bottom:-1px;width:100%;height:33%;z-index:1}
-.skyline{bottom:0;color:#619ee9;left:0;width:48%;height:auto}
+.skyline{bottom:0;color:#2368d8;left:0;width:46%;height:auto;mask-image:linear-gradient(90deg,black 83%,transparent)}
 .section{padding:clamp(32px,3.25vw,60px) 0}
 .heading a,.inner>a{gap:10px;font-weight:750;color:var(--blue)}
 .heading a:hover,.inner>a:hover{text-decoration:underline}
