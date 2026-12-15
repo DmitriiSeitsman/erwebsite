@@ -50,7 +50,16 @@ export async function editorial(api,save){
   if(!save){
     const result=[]
     for(let i=0;i<rows.length;i+=5)result.push(...await Promise.all(rows.slice(i,i+5).map(f=>readRow(api,f))))
-    return {rows:result,images}
+    const main=(await git('ref/heads/main')).object.sha
+    if(main===head)return {rows:result,images,published:result}
+    const snapshot=await git('trees/'+main+'?recursive=1')
+    if(snapshot.truncated)throw conflict()
+    const published=[]
+    for(const file of snapshot.tree.filter(f=>f.type==='blob'&&Object.hasOwn(sections,f.path.match(contentPath)?.[1]||''))){
+      const i=rows.findIndex(r=>r.path===file.path&&r.sha===file.sha)
+      published.push(i<0?await readRow(api,file):result[i])
+    }
+    return {rows:result,images,published}
   }
   const problem=validate(save)
   if(problem)throw new Failure(400,problem)

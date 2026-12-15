@@ -28,7 +28,7 @@ async function revoke(env,token){
     Authorization:'Basic '+btoa(env.CLIENT_ID+':'+env.CLIENT_SECRET)},body:JSON.stringify({access_token:token})})
   if(!response.ok)throw new Failure(502,'GitHub не подтвердил отзыв сессии.')
 }
-async function route(path,req,env,body){
+export async function route(path,req,env,body){
   if(!env.CLIENT_ID||!env.CLIENT_SECRET||!env.SESSION_KEY||decode(env.SESSION_KEY).length!==32)
     throw new Failure(503,'Вход пока не настроен.')
   const key=await crypto.subtle.importKey('raw',decode(env.SESSION_KEY),'AES-GCM',false,['encrypt','decrypt'])
@@ -51,9 +51,9 @@ async function route(path,req,env,body){
     const api=github(data.access_token)
     try{
       await permission(api)
-      const {login}=await api('/user')
+      const {login,id}=await api('/user')
       const ttl=Math.min(3600,data.expires_in||3600)
-      return {login,ttl,session:await seal(key,'session',data.access_token,ttl)}
+      return {login,id,ttl,session:await seal(key,'session',data.access_token,ttl)}
     }catch(error){await revoke(env,data.access_token).catch(()=>{});throw error}
   }
   const auth=req.headers.get('Authorization')||''
@@ -63,27 +63,3 @@ async function route(path,req,env,body){
   if(path==='/editor')return editorial(github(token),body.save)
   throw new Failure(404,'Неизвестный запрос.')
 }
-export default {async fetch(req,env){
-  const headers={'Cache-Control':'no-store','Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'POST',
-    'Access-Control-Allow-Headers':'Authorization, Content-Type','X-Content-Type-Options':'nosniff'}
-  const json=(data,status=200)=>Response.json(data,{headers,status})
-  if(req.headers.get('Origin')!==origin)return json({},403)
-  if(req.method==='OPTIONS')return new Response(null,{status:204,headers})
-  if(req.method!=='POST'||req.headers.get('Content-Type')!=='application/json')return json({},405)
-  try{
-    if(!req.body||Number(req.headers.get('Content-Length'))>1500000)return json({},413)
-    const reader=req.body.getReader(),decoder=new TextDecoder()
-    let bytes=0,text=''
-    while(true){
-      const {done,value}=await reader.read()
-      if(done)break
-      bytes+=value.length
-      if(bytes>1500000){await reader.cancel();return json({},413)}
-      text+=decoder.decode(value,{stream:true})
-    }
-    const result=await route(new URL(req.url).pathname,req,env,JSON.parse(text+decoder.decode()))
-    return json(result)
-  }catch(e){
-    return e instanceof Failure?json({error:e.message},e.status):json({error:'Не удалось выполнить запрос к GitHub.'},502)
-  }
-}}

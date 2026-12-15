@@ -28,6 +28,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - run: npm run build:panel
       - run: node --test scripts/editor.test.mjs auth/auth.test.mjs
       - run: npm run build
       - run: npm run check
@@ -35,6 +36,8 @@ jobs:
         run: |
           test -s out/index.html
           test -s out/admin/index.html
+          if grep -rFq 'Последние материалы' out/; then exit 1; fi
+          test ! -f out/admin/panel.js
           test -s out/404.html
           test -d out/_next/static
           grep -Fq "$SITE_BASE_PATH/_next/" out/index.html

@@ -34,6 +34,8 @@ createServer(async(req,res)=>{
   try{
     const path=decodeURIComponent(new URL(req.url,'http://'+host).pathname)
     if(req.method!=='GET'||!path.startsWith('/erwebsite/'))return fail(404,'Not found')
+    const asset={'/erwebsite/admin/':'panel.html','/erwebsite/admin/panel.js':'panel.js','/erwebsite/admin/panel.css':'panel.css','/erwebsite/admin/records.json':'records.json'}[path]
+    if(asset)return res.writeHead(200,{'Content-Type':types[extname(asset)]}).end(readFileSync('auth/dist/'+asset))
     const file=realpathSync(root+path.slice('/erwebsite'.length)+(path.endsWith('/')?'index.html':''))
     if(!file.startsWith(root+sep)||!Object.hasOwn(types,extname(file)))return fail(404,'Not found')
     const bytes=readFileSync(file)

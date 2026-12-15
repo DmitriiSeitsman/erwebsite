@@ -1,12 +1,22 @@
-import {readdirSync} from 'node:fs'
-import {getRecords} from '../../records'
-import {sections,type Group} from '../../model'
-import Dashboard from './dashboard'
-import './admin.css'
+'use client'
+import {useEffect} from 'react'
 
-export const metadata={title:'Редакция · Женское движение Санкт-Петербурга'}
-export default function Admin(){
-  const records=(Object.keys(sections) as Group[]).flatMap(group=>getRecords(group).map(data=>({group,data})))
-  const photos=readdirSync('public/images').filter(n=>/^media-[a-f0-9]{24}\.webp$/.test(n)).map(n=>n.slice(0,-5))
-  return <Dashboard published={records} photos={photos}/>
+const api=process.env.NEXT_PUBLIC_EDITOR_API||'https://auth-er.seitsman.com'
+export default function Entry(){
+  useEffect(()=>{
+    // This is the existing registered GitHub callback. Only relay known
+    // parameters to the fixed editor origin. PKCE and state live on the VDS.
+    const query=new URLSearchParams(location.search)
+    const returning=query.has('code')||query.has('error')
+    const target=new URL(returning?'/callback':'/admin/',api)
+    if(returning){
+      for(const field of ['code','state','error'])if(query.has(field))target.searchParams.set(field,query.get(field)!)
+      history.replaceState(null,'',location.pathname)
+    }
+    location.replace(target.href)
+  },[])
+  return <section className="wrap" style={{paddingBlock:'12vh'}}>
+    <h1>Вход в редакцию</h1>
+    <div className="actions"><a href={api+'/admin/'}>Перейти к авторизации</a></div>
+  </section>
 }

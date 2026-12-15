@@ -15,9 +15,21 @@ sshcmd=(ssh -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout
 gh api "repos/$repo" --jq '.permissions.admin' | grep -qx true
 git fetch "https://github.com/$repo.git" refs/heads/main
 sha=$(git rev-parse FETCH_HEAD)
+if [[ -n ${ER_EXPECTED_TREE:-} && $(git rev-parse "$sha^{tree}") != "$ER_EXPECTED_TREE" ]]; then
+  print 'После проверки main изменилась. Установка остановлена.'
+  exit 1
+fi
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
-git archive --format=tar "$sha" auth src/model.ts > "$work/app.tar"
+mkdir "$work/source"
+git archive "$sha" | tar -xf - -C "$work/source"
+(
+  cd "$work/source"
+  npm ci --no-audit --no-fund
+  npm run build:panel
+  node --test auth/auth.test.mjs
+  COPYFILE_DISABLE=1 tar -cf "$work/app.tar" auth src/model.ts
+)
 hash=$(shasum -a 256 "$work/app.tar" | cut -d' ' -f1)
 remote=$("$sshcmd[@]" "$target" 'set -e; dir=$(mktemp -d /tmp/erwebsite.XXXXXXXXXX); cat > "$dir/app.tar"; echo "$dir"' < "$work/app.tar")
 [[ "$remote" =~ '^/tmp/erwebsite\.[A-Za-z0-9]+$' ]] || exit 1
@@ -27,8 +39,8 @@ if "$sshcmd[@]" "$target" 'test ! -e /opt/erwebsite-auth/host'; then
 fi
 "$sshcmd[@]" -t "$target" "sudo bash -ec 'dir=\$(mktemp -d); cd \"\$dir\"; cp $remote/app.tar .; echo \"$hash  app.tar\" | sha256sum --check; tar --no-same-owner -xf app.tar; bash auth/deploy.sh $host $sha; cd /; rm -rf -- \"\$dir\"' && rm -f $remote/app.tar && rmdir $remote"
 curl -fsS "https://$host/health" | grep -qx erwebsite-auth
-curl -fsS -H 'Origin: https://dmitriiseitsman.github.io' -H 'Content-Type: application/json' -d '{}' "https://$host/login" |
-  node -e 'const a=JSON.parse(require("fs").readFileSync(0,"utf8"));const u=new URL(a.url); if(!a.ticket||!a.state||u.origin!=="https://github.com"||u.searchParams.get("state")!==a.state)process.exit(1)'
+curl -fsS "https://$host/admin/" | grep 'Войти через GitHub' >/dev/null
+[[ $(curl -sS -o /dev/null -w '%{http_code}' "https://$host/admin/panel.js") == 401 ]]
 gh variable set EDITOR_API_URL --repo "$repo" --body "https://$host"
 gh workflow run pages.yml --repo "$repo" --ref main
 print 'Сборка запущена. После успешного деплоя откройте https://dmitriiseitsman.github.io/erwebsite/admin/'
