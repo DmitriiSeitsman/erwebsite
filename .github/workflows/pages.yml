@@ -27,11 +27,13 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - run: node --test scripts/editor.test.mjs
       - run: npm run build
       - run: npm run check
       - name: Verify static export
         run: |
           test -s out/index.html
+          test -s out/admin/index.html
           test -s out/404.html
           test -d out/_next/static
           grep -Fq "$SITE_BASE_PATH/_next/" out/index.html

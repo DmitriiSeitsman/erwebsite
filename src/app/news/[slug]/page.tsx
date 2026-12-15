@@ -14,7 +14,7 @@ export default async function Article({params}: {params: Promise<{slug:string}>}
     <h1>{item.title}</h1>
     <small>Демонстрационная публикация</small>
     <p><strong>{item.summary}</strong></p>
-    {item.cover && <img className="cover" src={imageUrl('photo'+item.cover)} alt=""/>}
+    {item.cover && <img className="cover" src={imageUrl(item.cover)} alt=""/>}
     <p>{item.body}</p>
   </article>
 }
