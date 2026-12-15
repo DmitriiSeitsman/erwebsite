@@ -1,13 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import worker from './worker.mjs'
+import apiHandler from './api.mjs'
 import {editorial,repo,repoId} from './editor.mjs'
 import {createHash,randomBytes} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 
 const origin='https://dmitriiseitsman.github.io'
 const env={CLIENT_ID:'demo',CLIENT_SECRET:'dummy',SESSION_KEY:randomBytes(32).toString('base64')}
-const post=(path,data={},session='',site=origin)=>worker.fetch(new Request('https://example.org/'+path,{
+const post=(path,data={},session='',site=origin)=>apiHandler.fetch(new Request('https://example.org/'+path,{
   method:'POST',headers:{Origin:site,Authorization:'Bearer '+session,'Content-Type':'application/json'},body:JSON.stringify(data)
 }),env)
 const info={id:repoId,permissions:{push:true}}
@@ -68,4 +68,22 @@ test('Only writers can commit, only to editorial, without force or stale overwri
   assert.deepEqual(writes[2].body.tree.map(f=>f.path),['public/images/'+cover+'.webp','content/news/test.json'])
   assert.deepEqual(writes[3].body.parents,['head'])
   assert.deepEqual(writes[4],{path:repo+'/git/refs/heads/editorial',method:'PATCH',body:{sha:'new',force:false}})
+})
+
+import {createEditor} from './server.mjs'
+import {once} from 'node:events'
+test('Node HTTP server binds locally and validates browser requests',async t=>{
+  assert.throws(()=>createEditor({}))
+  const server=createEditor(env).listen(0,'127.0.0.1')
+  await once(server,'listening')
+  t.after(()=>server.close())
+  const url='http://127.0.0.1:'+server.address().port
+  const headers={Origin:origin,'Content-Type':'application/json'}
+  assert.equal(await (await fetch(url+'/health')).text(),'erwebsite-auth')
+  assert.equal((await fetch(url+'/.env')).status,404)
+  assert.equal((await fetch(url+'/login',{method:'OPTIONS',headers})).status,204)
+  const login=await fetch(url+'/login',{method:'POST',headers,body:'{}'})
+  assert.equal(login.headers.get('access-control-allow-origin'),origin)
+  assert.equal(new URL((await login.json()).url).hostname,'github.com')
+  assert.equal((await fetch(url+'/editor',{method:'POST',headers,body:'{}'})).status,401)
 })
