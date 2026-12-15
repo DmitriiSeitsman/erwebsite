@@ -1,0 +1,13 @@
+[Unit]
+Description=ERwebsite GitHub authorization and editorial API (Node 24 container)
+Requires=docker.service
+After=docker.service network-online.target
+
+[Service]
+ExecStart=/usr/bin/docker run --rm --network host --user node --read-only --cap-drop ALL --security-opt no-new-privileges --memory 256m --env-file /etc/erwebsite-auth.env --mount type=bind,source=/opt/erwebsite-auth/current,target=/app,readonly --workdir /app node:24-bookworm-slim node auth/server.mjs
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

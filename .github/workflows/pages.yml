@@ -12,6 +12,7 @@ permissions:
 
 env:
   NEXT_TELEMETRY_DISABLED: '1'
+  NEXT_PUBLIC_EDITOR_API: ${{ vars.EDITOR_API_URL }}
   SITE_BASE_PATH: /erwebsite
 
 jobs:
@@ -27,7 +28,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - run: node --test scripts/editor.test.mjs
+      - run: node --test scripts/editor.test.mjs auth/auth.test.mjs
       - run: npm run build
       - run: npm run check
       - name: Verify static export

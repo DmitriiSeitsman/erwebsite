@@ -1,6 +1,8 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
 import Link from 'next/link'
+import {LogIn,LogOut} from 'lucide-react'
+import {enabled,startLogin,finishLogin,request,LoginError} from './github'
 import {LayoutGrid,House,Newspaper,CalendarDays,Layers,Users,MapPin,Image as Picture,FileText,Settings,ExternalLink,Search,Plus,ChevronDown,ArrowRight,Pencil,Clock,Menu,X,Ellipsis,FilePenLine,Eye,Save,Download,GitPullRequest,ArrowLeft,Trash2,Check,LockKeyhole} from 'lucide-react'
 import {Mark} from '../art'
 import {Skyline} from '../skyline'
@@ -38,6 +40,9 @@ export default function Dashboard({published,photos}:{published:Row[];photos:str
   const [images,setImages]=useState<Record<string,string>>({})
   const picker=useRef<HTMLDialogElement>(null)
   const token=useRef('')
+  const session=useRef('')
+  const [user,setUser]=useState('')
+  const [expires,setExpires]=useState(0)
   const savedKey=useRef('')
   const [dirty,setDirty]=useState(false)
   const media=['0','1','2','neva',...new Set([...photos,...Object.keys(images)])]
@@ -47,7 +52,14 @@ export default function Dashboard({published,photos}:{published:Row[];photos:str
   useEffect(()=>{
     setNow(Date.now())
     try{setDrafts(JSON.parse(localStorage.getItem(storeKey)||'[]'))}catch{setNotice('Не удалось прочитать локальные черновики.')}
-    if(location.hostname==='127.0.0.1' && location.port==='4186'){
+    if(enabled&&/[?&](code|error)=/.test(location.search)){
+      setBusy(true)
+      finishLogin().then(({login,session:access,ttl})=>{
+        session.current=access
+        setUser(login);setExpires(Date.now()+ttl*1000)
+        return sync()
+      }).catch(e=>{setNotice(e.message);setBusy(false)})
+    }else if(location.hostname==='127.0.0.1' && location.port==='4186'){
       token.current=location.hash.slice(1)||sessionStorage.getItem('editor-session')||''
       if(token.current){
         sessionStorage.setItem('editor-session',token.current)
@@ -63,22 +75,55 @@ export default function Dashboard({published,photos}:{published:Row[];photos:str
     return ()=>window.removeEventListener('beforeunload',warn)
   },[dirty])
 
+  function forget(){
+    session.current=''
+    setConnected(false);setUser('');setExpires(0);setQueue([]);setImages({})
+  }
+  useEffect(()=>{
+    if(!expires)return
+    const id=setTimeout(()=>{forget();setNotice('Сессия истекла. Сохраните изменения в черновик и войдите снова.')},Math.max(0,expires-Date.now()))
+    return ()=>clearTimeout(id)
+  },[expires])
+  async function login(){
+    if(busy)return
+    if(dirty&&(!confirm('Сохранить черновик перед входом через GitHub?')||!saveDraft()))return
+    setBusy(true);setMenu(false)
+    try{await startLogin()}catch(e){setNotice(e.message);setBusy(false)}
+  }
+  async function logout(){
+    if(!leave())return
+    setBusy(true);setMenu(false);setEdit(null);setDirty(false);setTab('overview')
+    try{await request('/logout',session.current);setNotice('Вы вышли. Черновики остались в этом браузере.')}
+    catch{setNotice('Вы вышли на этом устройстве. GitHub не подтвердил отзыв сессии.')}
+    finally{forget();setBusy(false)}
+  }
   async function sync(save?:Draft){
     setBusy(true)
+    const access=session.current
     try{
-      const response=await fetch('/editor-api',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token.current},body:JSON.stringify({save})})
-      const result=await response.json()
-      if(!response.ok)throw Error(result.error||'Не удалось получить данные редакции.')
-      setQueue(result.rows.filter((r:Row)=>!same(find(r,published)?.data,r.data)))
-      setImages(result.images)
+      if(access&&save){
+        await request('/editor',access,{save})
+        if(session.current!==access)return
+        setQueue(list=>[save,...list.filter(r=>keyFor(r)!==keyFor(save))])
+        if(save.photo)setImages(list=>({...list,[save.data.cover!]:save.photo!}))
+      }else{
+        const result=access?await request('/editor',access):await (await fetch('/editor-api',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token.current},body:JSON.stringify({save})})).json()
+        if(result.error||!result.rows)throw Error(result.error||'Не удалось получить данные редакции.')
+        if(session.current!==access)return
+        setQueue(result.rows.filter((r:Row)=>!same(find(r,published)?.data,r.data)))
+        setImages(result.images)
+      }
       setConnected(true)
       if(save){
-        if(persist(drafts.filter(r=>keyFor(r)!==keyFor(save)))){
-          setDirty(false); setEdit(null); setTransfer(false); setNotice('Сохранено в editorial. Проверьте изменения перед слиянием в GitHub.')
-        }
-      }
-    }catch(error){setNotice(String(error instanceof Error?error.message:error))}
-    finally{setBusy(false)}
+        const removed=persist(drafts.filter(r=>keyFor(r)!==keyFor(save)))
+        setDirty(false);setEdit(null);setTransfer(false)
+        setNotice('Сохранено в editorial. Проверьте изменения перед слиянием в GitHub.'+(removed?'':' Локальный черновик не удалён.'))
+        window.scrollTo(0,0)
+      }else if(access)setNotice('Вход выполнен. Можно отправлять материалы в editorial.')
+    }catch(error){
+      if(error instanceof LoginError||(!save&&access))forget()
+      setNotice(String(error instanceof Error?error.message:error))
+    }finally{setBusy(false)}
   }
   function persist(list:Draft[]){
     try{localStorage.setItem(storeKey,JSON.stringify(list));setDrafts(list);return true}
@@ -160,7 +205,7 @@ export default function Dashboard({published,photos}:{published:Row[];photos:str
     if(other && !same(other.data,edit.data) && !confirm('Заменить сохранённый черновик с этим адресом?'))return
     if(persist([edit,...drafts.filter(r=>keyFor(r)!==keyFor(edit))])){
       savedKey.current=keyFor(edit)
-      setDirty(false);setNotice('Черновик сохранён в этом браузере.')
+      setDirty(false);setNotice('Черновик сохранён в этом браузере.');return true
     }
   }
   const rows:Draft[]=[...drafts,...queue.filter(r=>!find(r,drafts)),...published.filter(r=>!find(r,drafts)&&!find(r,queue))].sort(byDate)
@@ -190,13 +235,15 @@ export default function Dashboard({published,photos}:{published:Row[];photos:str
     <aside className={menu?'expanded':''}>{logo}
       {tabs.map(([id,label,Icon])=><button key={id} className={tab===id?'active':''} onClick={()=>go(id)}><Icon/>{label}</button>)}
       <a href={repo+'/settings/access'} target="_blank" rel="noopener"><Users/>Доступ в GitHub <ExternalLink size={14}/></a>
-      <div className="account"><LockKeyhole/><div>{connected?'Редактор · Mac':'Локальные черновики'}<small>{connected?'Ветка editorial':'Только в этом браузере'}</small></div></div>
+      <div className="account"><LockKeyhole/><div>{user?'@'+user:connected?'Редактор · Mac':'Локальные черновики'}<small>{connected?'Ветка editorial':'Только в этом браузере'}</small></div></div>
     </aside>
     <div className="workspace">
       <div className="bar">
         <button className="mobile" aria-label="Меню" onClick={()=>setMenu(true)}><Menu/></button>
         <div className="mobile">{logo}</div>
         {!edit&&<div className="lookup"><Search/><input type="search" aria-label="Поиск материалов" placeholder="Поиск материалов" value={q} onChange={e=>setQ(e.target.value)}/></div>}
+        {enabled&&(!connected||user)&&<button disabled={busy} className="gh-auth" onClick={user?logout:login} title={user?'Выйти из @'+user:'Войти через GitHub'}>
+          {user?<LogOut/>:<LogIn/>}<span>{user?'Выйти':'Войти через GitHub'}</span></button>}
         <Link className="visit" target="_blank" href="/"><ExternalLink/><span>Открыть сайт</span></Link>
       </div>
       <div className="canvas">
@@ -237,7 +284,7 @@ export default function Dashboard({published,photos}:{published:Row[];photos:str
             <b>Ветка editorial публичная. Передавайте только согласованные материалы.</b>
             <a download={d.slug+'.draft.json'} href={'data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(edit))}><Download/>Скачать черновик с обложкой</a>
             {connected?<button className="primary" disabled={busy} onClick={()=>sync(edit)}><Check/>{busy?'Сохранение…':'Записать в editorial'}</button>:
-            <><p>Для записи без копирования запустите на Mac команду npm run admin из папки site и откройте скачанный файл в разделе «Черновики». Здесь можно перенести материал через GitHub с правом записи.</p>
+            <>{enabled&&<button className="primary" disabled={busy} onClick={login}><LogIn/>Войти через GitHub</button>}<p>Для записи без копирования запустите на Mac команду npm run admin из папки site и откройте скачанный файл в разделе «Черновики». Здесь можно перенести материал через GitHub с правом записи.</p>
               {edit.photo&&<a download={d.cover+'.webp'} href={edit.photo}><Download/>Скачать WebP для public/images/</a>}
               <button onClick={async()=>{try{await navigator.clipboard.writeText(content);setNotice('JSON скопирован. Вставьте его в редактор GitHub.')}catch{setNotice('Скачайте JSON и откройте его в текстовом редакторе.')}}}>Скопировать JSON</button>
               <a download={d.slug+'.json'} href={'data:application/json;charset=utf-8,'+encodeURIComponent(content)}><Download/>Скачать JSON</a>
@@ -272,7 +319,7 @@ export default function Dashboard({published,photos}:{published:Row[];photos:str
               <span>{r.data.title}<small><Clock size={15}/> {r.data.time} МСК · {r.data.venue}</small></span>
             </button>):<button onClick={()=>create('events')}><Plus/>Добавить первое событие</button>}</div>
           </div>}
-          <div className="foot"><span>{connected?'Запись в editorial доступна на этом Mac.':'Черновики видны только в этом браузере. Для публикации нужны права GitHub.'}</span>
+          <div className="foot"><span>{user?'@'+user+' · Ветка editorial':connected?'Запись в editorial доступна на этом Mac.':'Черновики видны только в этом браузере. Для публикации нужны права GitHub.'}</span>
             <a href={repo+'/compare/main...editorial'} target="_blank" rel="noopener">Проверить изменения <ExternalLink/></a></div>
         </>}
       </div>
