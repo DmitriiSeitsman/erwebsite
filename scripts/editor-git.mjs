@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {isDeepStrictEqual} from 'node:util'
 import sharp from 'sharp'
-import {validate,keyFor,sections} from '../src/model.ts'
+import {checkReferences,validate,keyFor,sections} from '../src/model.ts'
 
 export class Invalid extends Error {}
 function git(args,input,env=process.env) {
@@ -28,7 +28,9 @@ export function load(){
   return {head,rows,images}
 }
 export async function publish(state,save){
-  const error=validate(save)
+  const error=validate(save)||checkReferences(save.data,path=>
+    state.rows.some(row=>'content/'+keyFor(row)+'.json'===path)||
+    Object.keys(state.images).some(id=>'public/images/'+id+'.webp'===path))
   if(error)throw new Invalid(error)
   const key=keyFor(save)
   const previous=state.rows.find(r=>keyFor(r)===key)

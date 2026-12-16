@@ -1,13 +1,13 @@
 import {existsSync,readFileSync,readdirSync} from 'node:fs'
 import {join} from 'node:path'
-import {byOrder,validate,type Group,type Entry} from './model'
+import {byOrder,checkReferences,validate,type Group,type Entry} from './model'
 
 export function getRecords(group:Group):Entry[]{
   const dir=join(process.cwd(),'content',group)
   if(!existsSync(dir))return []
   const records=readdirSync(dir).filter(f=>f.endsWith('.json')).sort().map(f=>{
     const data:Entry=JSON.parse(readFileSync(join(dir,f),'utf8'))
-    const error=validate({group,data})
+    const error=validate({group,data})||checkReferences(data,existsSync)
     if(error || f!==data.slug+'.json')throw Error(group+'/'+f+' '+(error||'Проверьте адрес'))
     if(data.cover?.startsWith('media-')&&!existsSync('public/images/'+data.cover+'.webp'))throw Error('Нет изображения '+data.cover)
     return data

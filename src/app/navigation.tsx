@@ -27,7 +27,7 @@ export function Navigation({items,topics}:{items:{title:string;url:string;text:s
         <button aria-expanded={expanded} aria-controls="menu-topics" onClick={()=>setExpanded(!expanded)}>Направления <ChevronDown/></button>
         <div className="drop" id="menu-topics" hidden={!expanded}>
           <Link href="/#directions">Все направления</Link>
-          {topics.map(t=><Link key={t.slug} href={'/#direction-'+t.slug}>{t.title}</Link>)}
+          {topics.map(t=><Link key={t.slug} href={'/clubs/'+t.slug+'/'}>{t.title}</Link>)}
         </div>
       </div>
       <Link href="/#news">Новости</Link>

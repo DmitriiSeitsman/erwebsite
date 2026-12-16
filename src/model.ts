@@ -5,6 +5,7 @@ export const sections = {
 export type Group = keyof typeof sections
 export type Entry = {
   title:string; slug:string; order?:string; body?:string; date?:string; time?:string;
+  club?:string; details?:string; goals?:string; gallery?:string; leader?:string; position?:string; portrait?:string;
   category?:string; coordinator?:string; venue?:string; cover?:string; summary?:string; url?:string; regional?:string; federal?:string
 }
 export type Row = {group:Group; data:Entry}
@@ -17,6 +18,13 @@ export function validate({group:g,data:d}:Row){
   if(typeof d.slug!=='string'||!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(d.slug) || d.slug.length>100) return 'Адрес должен содержать латинские буквы в нижнем регистре, цифры и дефисы.'
   if (g==='settings' && !['home','contacts'].includes(d.slug)) return 'Неизвестный раздел'
   if(!d.title?.trim()) return 'Введите название'
+  if(d.club&&(!['news','events'].includes(g)||!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(d.club)))return 'Проверьте клуб'
+  if(d.leader&&(g!=='directions'||!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(d.leader)))return 'Проверьте координатора'
+  if(d.portrait&&(g!=='directions'||!/^media-[a-f0-9]{24}$/.test(d.portrait)))return 'Проверьте портрет'
+  if(d.gallery){
+    const ids=galleryIds(d)
+    if(g!=='directions'||ids.length>12||new Set(ids).size!==ids.length||ids.some(id=>!/^media-[a-f0-9]{24}$/.test(id)))return 'Выберите до 12 разных фотографий'
+  }
   if(g==='team'){
     if(!d.summary?.trim())return 'Укажите роль в движении'
     if(!d.cover?.startsWith('media-'))return 'Загрузите портрет или выберите его из медиатеки'
@@ -38,3 +46,14 @@ export function validate({group:g,data:d}:Row){
 }
 
 export const byOrder=(a:Entry,b:Entry)=>Number(a.order||1000)-Number(b.order||1000)||a.slug.localeCompare(b.slug,'en',{numeric:true})
+
+export function galleryIds(entry:Entry){
+  return entry.gallery?.split(',')||[]
+}
+
+export function checkReferences(data:Entry,has:(path:string)=>boolean){
+  if(data.club&&!has('content/directions/'+data.club+'.json'))return 'Сначала опубликуйте выбранный клуб'
+  if(data.leader&&!has('content/team/'+data.leader+'.json'))return 'Сначала опубликуйте профиль координатора'
+  if([...galleryIds(data),...(data.portrait?[data.portrait]:[])].some(id=>!has('public/images/'+id+'.webp')))return 'Выберите опубликованные фотографии из медиатеки'
+  return ''
+}

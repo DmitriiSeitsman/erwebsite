@@ -6,7 +6,7 @@ import {readFileSync,mkdtempSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {load,publish,Invalid} from './editor-git.mjs'
-import {validate,byOrder} from '../src/model.ts'
+import {validate,byOrder,checkReferences,galleryIds} from '../src/model.ts'
 test('Reject unsafe paths, protocols and invalid dates',()=>{
   const data={title:'Документ',body:'Документ',slug:'doc',url:'https://example.org'}
   assert.equal(validate({group:'documents',data}),'')
@@ -47,4 +47,28 @@ test('Leadership requires a role, position and uploaded portrait, with numeric o
     assert.ok(validate({group:'team',data:{...data,...patch}}))
   }
   assert.deepEqual([{...data,order:''},{...data,order:'10'},data].sort(byOrder).map(d=>d.order),['2','10',''])
+})
+
+test('Clubs can start with a short description and accept only valid published references',()=>{
+  const base={slug:'theme-3',title:'Клуб',body:'Краткое описание'}
+  const photo='media-'+'a'.repeat(24)
+  const has=path=>['content/team/person.json','content/directions/theme-3.json','public/images/'+photo+'.webp'].includes(path)
+  assert.equal(validate({group:'directions',data:base}),'')
+  assert.deepEqual(galleryIds(base),[])
+  const data={...base,leader:'person',gallery:photo}
+  assert.equal(validate({group:'directions',data}),'')
+  assert.equal(checkReferences(data,has),'')
+  for(const patch of [{gallery:photo+','+photo},{gallery:'../other'},{portrait:'file'},{leader:'../admin'},{url:'http://example.org'}]){
+    assert.ok(validate({group:'directions',data:{...base,...patch}}))
+  }
+  for(const patch of [{leader:'missing'},{portrait:'media-'+'b'.repeat(24)},{gallery:'media-'+'b'.repeat(24)}]){
+    assert.ok(checkReferences({...base,...patch},has))
+  }
+  for(const group of ['news','events']){
+    const material={...base,summary:'Описание',date:'2030-01-01',time:'12:00',venue:'Зал',club:'theme-3'}
+    assert.equal(validate({group,data:material}),'')
+    assert.equal(checkReferences(material,has),'')
+    assert.ok(validate({group,data:{...material,club:'../admin'}}))
+    assert.ok(checkReferences({...material,club:'missing'},has))
+  }
 })
