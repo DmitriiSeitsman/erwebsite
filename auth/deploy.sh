@@ -109,7 +109,7 @@ fi
 ln -sfn "$release" "$base/current"
 systemctl daemon-reload
 systemctl enable erwebsite-auth
-if ! systemctl restart erwebsite-auth || ! curl -fsS --retry 8 --retry-connrefused --retry-delay 1 http://127.0.0.1:4187/health/publish | grep -qx erwebsite-publish-v1; then
+if ! systemctl restart erwebsite-auth || ! curl -fsS --retry 8 --retry-connrefused --retry-delay 1 http://127.0.0.1:4187/health/publish | grep -qx erwebsite-publish-v2; then
   if [[ -n $previous && -s $backup ]]; then
     systemctl stop erwebsite-auth || true
     cp "$backup" "$unit"

@@ -168,3 +168,45 @@ test('Double click cannot start a second release',async()=>{
   assert.equal(job.success,true)
   assert.equal(job.active,false)
 })
+
+for(const overlap of [false,true])test('Diverged editorial and main, same file changed on main = '+overlap,async()=>{
+  const mock=scenario()
+  const file={mode:'100644',type:'blob',path:'content/news/test.json',sha:'item'}
+  const old={...file,sha:'old'}
+  const code={...file,path:'auth/server.mjs',sha:'updated'}
+  let head='pending'
+  const writes=[]
+  async function api(url,method='GET',body){
+    const path=url.slice(repo.length)
+    if(method!=='GET')writes.push({path,body})
+    if(path==='/git/ref/heads/editorial')return {object:{sha:head}}
+    if(path==='/compare/base...pending')return {status:'diverged',merge_base_commit:{sha:'common'}}
+    if(path==='/git/trees/common?recursive=1')return {tree:[old]}
+    if(path==='/git/trees/pending?recursive=1')return {tree:[file]}
+    if(path==='/git/trees/base?recursive=1')return {tree:[code,overlap?{...old,sha:'someone-else'}:old]}
+    if(path==='/git/trees'){
+      assert.deepEqual(body,{base_tree:'base',tree:[file]})
+      return {sha:'combined'}
+    }
+    if(path==='/git/commits'){
+      assert.deepEqual(body.parents,['pending','base'])
+      assert.equal(body.tree,'combined')
+      return {sha:'checked'}
+    }
+    if(path==='/git/refs/heads/editorial')head=body.sha
+    if(path==='/git/commits/checked')return {tree:{sha:'combined'}}
+    if(['/git/trees/combined?recursive=1','/git/trees/checked?recursive=1'].includes(path))return {tree:[code,file]}
+    if(path==='/git/blobs/item')return {content:Buffer.from(JSON.stringify(article.data)).toString('base64')}
+    return mock.api(url,method,body)
+  }
+  const job={}
+  if(overlap){
+    await assert.rejects(publish(api,article,job),/Один файл изменён/)
+    assert.equal(writes.length,0)
+  }else{
+    await publish(api,article,job)
+    assert.equal(job.success,true)
+    assert.equal(head,'release')
+    assert.equal(writes.filter(w=>w.path==='/git/commits').length,1)
+  }
+})
