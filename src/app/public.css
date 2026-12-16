@@ -1,10 +1,10 @@
-*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:20px}body,h1,h2,h3,p{margin:0}body{--blue:#0654de;--ink:#071b42;--red:#e71939;--fog:#f2f7ff;color:var(--ink);font:500 16px/1.5 'Manrope Variable',sans-serif}
+*{box-sizing:border-box}html{--header-height:94px;scroll-behavior:smooth;scroll-padding-top:calc(var(--header-height) + 20px)}body,h1,h2,h3,p{margin:0}body{--blue:#0654de;--ink:#071b42;--red:#e71939;--fog:#f2f7ff;color:var(--ink);font:500 16px/1.5 'Manrope Variable',sans-serif}
 a,button{font:inherit;color:inherit;text-decoration:none;cursor:pointer;background:none;padding:0;border:0;text-align:left}a:hover,button:hover{color:var(--blue)}:focus-visible{outline:3px solid #ee4265;outline-offset:3px}
 svg{width:21px;height:21px;flex-shrink:0}
 .wrap{width:min(88%,1300px);margin:auto}
 .row,nav,.logo,.loc,.cta,.tile,.event,.arr,.links,nav button{display:flex;align-items:center}
 .row{justify-content:space-between}
-header{position:relative;z-index:5;box-shadow:0 2px 16px #10468f0a}header .row{min-height:94px}
+header{position:sticky;top:0;z-index:5;background:white;box-shadow:0 2px 16px #10468f0a}header .row{min-height:var(--header-height)}
 .mark{width:58px;height:58px;background:linear-gradient(145deg,#53baff,#0045ec);border-radius:14px}
 .logo{gap:13px;font-size:19px;font-weight:800;line-height:1.13;letter-spacing:-.7px}
 .logo strong{display:block;color:var(--blue);font-size:14px;letter-spacing:-.2px;margin-top:3px}
@@ -56,7 +56,7 @@ h3{font-size:clamp(23px,2vw,32px);margin-top:13px;letter-spacing:-.035em}h3 span
 .links a:hover{color:#b4d7ff}footer p{font-size:13px;color:#aec4e4;margin-top:32px}
 dialog{border:none;border-radius:22px;padding:34px;width:min(92%,480px);color:inherit;max-height:92dvh}dialog::backdrop{background:#08214385;backdrop-filter:blur(5px)}
 .close{position:absolute;right:12px;top:12px;border-radius:50%;background:white;width:38px;height:38px;display:grid;place-items:center;box-shadow:0 2px 10px #0b315117}dialog img{width:calc(100% + 68px);margin:-34px -34px 20px;max-height:50dvh;object-fit:contain;background:var(--fog)}dialog h3{font-size:27px;margin:12px 18px 0 0}label{display:block;margin:16px 0 6px;font-weight:700;font-size:14px}input:not([type=checkbox]){width:100%;font:inherit;min-height:48px;border:1px solid #ccd9ee;border-radius:9px;padding:10px;background:#fbfdff;color:inherit}dialog .cta{justify-content:center;width:100%;margin-top:20px}dialog p.note{font-size:13px}body:has(dialog[open]){overflow:hidden}
-@media(max-width:1050px){#burger{display:grid;place-items:center;width:44px;height:44px;background:var(--fog);color:var(--blue);border-radius:12px}nav{display:none}nav.open{position:absolute;display:flex;align-items:stretch;flex-direction:column;top:100%;left:0;right:0;padding:16px 6% 25px;background:white;max-height:77dvh;overflow:auto;box-shadow:0 20px 30px #0027571a;gap:0;font-size:17px}nav.open>a,nav button{padding:10px 0}
+@media(max-width:1050px){#burger{display:grid;place-items:center;width:44px;height:44px;background:var(--fog);color:var(--blue);border-radius:12px}nav{display:none}nav.open{position:absolute;display:flex;align-items:stretch;flex-direction:column;top:100%;left:0;right:0;padding:16px 6% 25px;background:white;max-height:calc(100dvh - var(--header-height));overflow:auto;overscroll-behavior:contain;box-shadow:0 20px 30px #0027571a;gap:0;font-size:17px}nav.open>a,nav button{padding:10px 0}
 .drop{position:static;box-shadow:none;padding:0;width:100%;font-size:15px}
 .grid{gap:14px}
 .card>div{padding:18px}
@@ -66,7 +66,7 @@ dialog{border:none;border-radius:22px;padding:34px;width:min(92%,480px);color:in
 .intro p{font-size:17px}
 .person small{padding:0}
 .hero h1{font-size:4.7vw}}
-@media(max-width:750px){header .row{min-height:77px}
+@media(max-width:750px){html{--header-height:77px}
 .logo{font-size:16px;gap:10px}
 .logo strong{font-size:12px}
 .mark{width:46px;height:46px}
@@ -160,7 +160,7 @@ dialog{border:none;border-radius:22px;padding:34px;width:min(92%,480px);color:in
 .person img.office{object-position:center 35%}
 #profileName{white-space:normal}
 nav button[aria-label] svg{width:21px}
-.drop{max-height:68dvh;overflow:auto}
+.drop{max-height:min(68dvh,calc(100dvh - var(--header-height)));overflow:auto;overscroll-behavior:contain}
 .links{margin-top:20px}
 footer small{color:#c3d6ee;margin-top:26px;font-size:13px;font-weight:500}
 footer a:hover{text-decoration:underline;color:white}
