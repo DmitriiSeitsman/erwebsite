@@ -1,5 +1,5 @@
 import {setTimeout as sleep} from 'node:timers/promises'
-import {editorial,permission,Failure,repo,repoId} from './editor.mjs'
+import {editorial,readRow,permission,Failure,repo,repoId} from './editor.mjs'
 import {validate,keyFor} from '../src/model.ts'
 
 const workflow=repo+'/actions/workflows/pages.yml'
@@ -15,13 +15,17 @@ async function snapshot(api,sha){
   if(tree.truncated)fail('Не удалось проверить все файлы.')
   return new Map(tree.tree.filter(f=>f.type!=='tree').map(f=>[f.path,f]))
 }
-function checkScope(base,next,save,final){
+function checkScope(base,next,save,final,removing=false){
   const target='content/'+keyFor(save)+'.json'
   const cover=save.data.cover
   let material=false
   for(const path of new Set([...base.keys(),...next.keys()])){
     const a=base.get(path),b=next.get(path)
     if(a?.sha===b?.sha&&a?.mode===b?.mode&&a?.type===b?.type)continue
+    if(removing){
+      if(path===target&&a?.mode==='100644'&&a.type==='blob'&&!b){material=true;continue}
+      fail('Есть другие неопубликованные изменения. Завершите их публикацию перед удалением.')
+    }
     if(b?.mode==='100644'&&b.type==='blob'){
       if(path===target){material=true;continue}
       if(!a&&cover?.startsWith('media-')&&path==='public/images/'+cover+'.webp')continue
@@ -35,10 +39,12 @@ function checkScope(base,next,save,final){
 // Preserve both histories. Replay only the reviewed file(s) on the current
 // main tree and refuse any overlapping edit, deletion or unrelated file.
 const equalFile=(a,b)=>a?.sha===b?.sha&&a?.mode===b?.mode&&a?.type===b?.type
-async function reconcile(api,save,head,main,base,ancestor){
+async function reconcile(api,save,head,main,base,ancestor,removing){
   if(!ancestor)changed()
   const [before,pending]=await Promise.all([snapshot(api,ancestor),snapshot(api,head)])
-  checkScope(before,pending,save,false)
+  checkScope(before,pending,save,false,removing)
+  const target='content/'+keyFor(save)+'.json'
+  if(removing&&!equalFile(before.get(target),base.get(target)))changed()
   const changes=[]
   for(const [path,file] of pending){
     if(equalFile(file,before.get(path))||equalFile(file,base.get(path)))continue
@@ -78,8 +84,35 @@ async function waitRun(api,event,branch,sha,pause){
   }
   fail('GitHub не подтвердил сборку за 15 минут. Проверьте Actions.')
 }
+function problemFor(save,removing){
+  if(removing&&!['news','events'].includes(save.group))return 'Удалять можно только новости и мероприятия.'
+  return validate(save)
+}
+
+async function prepareRemoval(api,save,base,main,head){
+  const path='content/'+keyFor(save)+'.json'
+  const file=base.get(path)
+  if(file?.type!=='blob'||file.mode!=='100644')fail('Материал не найден. Обновите страницу.')
+  const published=await readRow(api,file)
+  if(JSON.stringify(published.data)!==JSON.stringify(save.data))
+    fail('Материал изменился. Обновите страницу и проверьте новую версию перед удалением.')
+  if(head!==main){
+    const pending=await snapshot(api,head)
+    checkScope(base,pending,save,false,true)
+    if(!pending.has(path))return head // Retry after an interrupted release.
+  }
+  const git=(path,body)=>api(repo+'/git/'+path,body?'POST':'GET',body)
+  const {tree}=await git('commits/'+head)
+  const next=await git('trees',{base_tree:tree.sha,tree:[{path,mode:'100644',type:'blob',sha:null}]})
+  const commit=await git('commits',{message:'Delete '+keyFor(save)+' via admin',tree:next.sha,parents:[head]})
+  if(await ref(api,'main')!==main||await ref(api,'editorial')!==head)changed()
+  await advance(api,commit.sha)
+  return commit.sha
+}
+
 export async function publish(api,save,job,pause=sleep){
-  const problem=validate(save)
+  const removing=job.removing===true
+  const problem=problemFor(save,removing)
   if(problem)fail(problem)
   job.step=1
   await permission(api)
@@ -90,7 +123,7 @@ export async function publish(api,save,job,pause=sleep){
   const main=await ref(api,'main')
   let head=await ref(api,'editorial')
   const base=await snapshot(api,main)
-  const marker='ERwebsite · '+keyFor(save)
+  const marker=(removing?'ERwebsite · Удаление · ':'ERwebsite · ')+keyFor(save)
   if(open.length&&(open.length!==1||open[0].title!==marker||open[0].head.sha!==head))
     fail('У редакции уже есть открытый запрос. Завершите проверку в GitHub.')
   if(head!==main){
@@ -98,16 +131,17 @@ export async function publish(api,save,job,pause=sleep){
     if(status==='behind'){
       await advance(api,main)
       head=main
-    }else if(status==='ahead')checkScope(base,await snapshot(api,head),save,false)
-    else if(status==='diverged'){
+    }else if(status==='ahead'){
+      if(!removing)checkScope(base,await snapshot(api,head),save,false)
+    }else if(status==='diverged'){
       job.message='Синхронизируем редакцию с обновлениями сайта…'
-      head=await reconcile(api,save,head,main,base,merge_base_commit?.sha)
+      head=await reconcile(api,save,head,main,base,merge_base_commit?.sha,removing)
     }else changed()
   }
   job.step=2
-  job.message='Сохраняем материал…'
-  const {sha}=await editorial(api,save,head)
-  checkScope(base,await snapshot(api,sha),save,true)
+  job.message=removing?'Готовим удаление…':'Сохраняем материал…'
+  const sha=removing?await prepareRemoval(api,save,base,main,head):(await editorial(api,save,head)).sha
+  checkScope(base,await snapshot(api,sha),save,true,removing)
   if(await ref(api,'main')!==main||await ref(api,'editorial')!==sha)changed()
   job.step=3
   job.message='Готовим проверку сайта…'
@@ -146,18 +180,18 @@ export async function publish(api,save,job,pause=sleep){
   }catch{/* No forced updates if another editor saved a change. */}
   await waitRun(api,'push','main',result.sha,pause)
   job.success=true
-  job.message='Опубликовано на сайте.'
+  job.message=removing?'Материал удалён с сайта.':'Опубликовано на сайте.'
   if(!synced)console.warn('publication: editorial sync deferred')
 }
 
 let running=false
-export function start(api,save,session){
+export function start(api,save,session,removing=false){
   if(running)fail('Уже идёт публикация. Дождитесь её завершения.')
   if(session.end&&session.end-Date.now()<15*60*1000)
-    fail('До окончания сессии меньше 15 минут. Выйдите и войдите снова. Черновик сохранён.')
-  const problem=validate(save)
+    fail('До окончания сессии меньше 15 минут. Выйдите и войдите снова.')
+  const problem=problemFor(save,removing)
   if(problem)throw new Failure(400,problem)
-  const job=session.job={step:1,title:save.data.title.slice(0,120),key:keyFor(save),active:true,message:'Проверяем изменения…'}
+  const job=session.job={removing,step:1,title:save.data.title.slice(0,120),key:keyFor(save),active:true,message:'Проверяем изменения…'}
   running=true
   publish(api,save,job).catch(error=>{
     const code=crypto.randomUUID().slice(0,8).toUpperCase()
@@ -174,6 +208,10 @@ export function start(api,save,session){
     else if(error.status===409&&job.step<=2&&!/GitHub|ветки|слияние|запрос/.test(error.message))job.message=error.message
     else if(job.step===3)job.message='Проверку сайта завершить не удалось. Черновик сохранён. Передайте код администратору.'
     else job.message='Публикация прервана. Черновик сохранён. Если ошибка повторится, передайте код администратору.'
+    if(removing&&!job.merging){
+      job.message=error.status===409&&job.step<=2&&!/GitHub|ветк|черновик|слияние/i.test(error.message)
+        ?error.message:'Удаление не завершено. Обновите страницу и повторите удаление. Если ошибка повторится, передайте код администратору.'
+    }
     job.retry=!job.merging&&[429,502,undefined].includes(error.status)
   }).finally(()=>{job.active=false;running=false})
   return {job}
