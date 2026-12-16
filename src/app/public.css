@@ -182,3 +182,17 @@ dialog h3{margin-right:26px}
 .agenda p{color:#506480}
 @media(max-width:1050px){nav.open .drop{max-height:none}.hero h1,.hero p{max-width:57%}}
 @media(max-width:750px){.hero h1,.hero p{max-width:none}.heading{margin-bottom:21px}.heading a{font-size:14px;gap:4px}.heading a svg{width:16px}.section{padding:28px 0}}
+
+@media (min-width:751px) {
+  #leaders .grid:has(> :nth-child(4):last-child) {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+}
+@media (min-width:1220px) {
+  #leaders .grid:has(> :nth-child(4):last-child) {
+    grid-template-columns:repeat(4,minmax(0,1fr));
+    gap:clamp(16px,1.5vw,24px);
+  }
+  #leaders .grid:has(> :nth-child(4):last-child) .person img {aspect-ratio:1}
+  #leaders .grid:has(> :nth-child(4):last-child) .person small {font-size:12px}
+}
