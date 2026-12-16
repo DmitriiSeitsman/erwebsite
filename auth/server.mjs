@@ -40,6 +40,7 @@ export function createEditor(env){
       if(session?.end<=Date.now())forget()
       const valid=session&&sessions.has(sid)
       if(req.method==='GET'){
+        if(path==='/health/publish')return send(200,'erwebsite-publish-v1')
         if(path==='/health')return send(200,'erwebsite-auth')
         if(path==='/'||path==='/admin')return redirect('/admin/')
         if(path==='/login'){
@@ -73,10 +74,10 @@ export function createEditor(env){
         if(!valid)return send(401,'Войдите через GitHub')
         return send(200,asset.content,asset.type)
       }
-      if(req.method!=='POST'||!['/editor','/session','/logout'].includes(path))return send(404,'Not found')
+      if(req.method!=='POST'||!['/editor','/publish','/session','/logout'].includes(path))return send(404,'Not found')
       if(req.headers.origin!==origin||req.headers['content-type']!=='application/json')return json(403,{error:'Запрос отклонён'})
       if(!valid)return json(401,{error:'Войдите через GitHub'})
-      const info={login:session.login,id:String(session.id),ttl:Math.max(0,Math.floor((session.end-Date.now())/1000))}
+      const info={job:session.job,login:session.login,id:String(session.id),ttl:Math.max(0,Math.floor((session.end-Date.now())/1000))}
       if(path==='/session')return json(200,info)
       const internal={headers:new Headers({Authorization:'Bearer '+session.session})}
       if(path==='/logout'){
@@ -93,9 +94,9 @@ export function createEditor(env){
       }
       if(!sessions.has(sid)||session.end<=Date.now())return json(401,{})
       const body=JSON.parse(Buffer.concat(chunks).toString())
-      const result=await route('/editor',internal,env,body)
+      const result=await route(path,internal,env,body,session)
       if(!sessions.has(sid))return json(401,{})
-      return json(200,{...result,...info})
+      return json(200,{...info,...result})
     }catch(error){
       const status=error instanceof Failure?error.status:502
       if(req.method==='GET')return errorPage(status,status===403?'Нужны права записи в erwebsite.':'Повторите вход через GitHub.')

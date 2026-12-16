@@ -1,3 +1,4 @@
+import {start} from './publish.mjs'
 import {github,editorial,permission,Failure,repoId} from './editor.mjs'
 
 const origin='https://dmitriiseitsman.github.io'
@@ -28,7 +29,7 @@ async function revoke(env,token){
     Authorization:'Basic '+btoa(env.CLIENT_ID+':'+env.CLIENT_SECRET)},body:JSON.stringify({access_token:token})})
   if(!response.ok)throw new Failure(502,'GitHub не подтвердил отзыв сессии.')
 }
-export async function route(path,req,env,body){
+export async function route(path,req,env,body,session){
   if(!env.CLIENT_ID||!env.CLIENT_SECRET||!env.SESSION_KEY||decode(env.SESSION_KEY).length!==32)
     throw new Failure(503,'Вход пока не настроен.')
   const key=await crypto.subtle.importKey('raw',decode(env.SESSION_KEY),'AES-GCM',false,['encrypt','decrypt'])
@@ -60,6 +61,7 @@ export async function route(path,req,env,body){
   if(!auth.startsWith('Bearer '))throw expired()
   const token=await open(key,'session',auth.slice(7))
   if(path==='/logout'){await revoke(env,token);return {ok:true}}
+  if(path==='/publish'&&body?.save)return start(github(token),body.save,session)
   if(path==='/editor')return editorial(github(token),body.save)
   throw new Failure(404,'Неизвестный запрос.')
 }

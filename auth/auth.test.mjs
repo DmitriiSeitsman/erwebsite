@@ -48,6 +48,7 @@ test('Guest, PKCE callback, denied user, protected assets and logout',async t=>{
   assert.doesNotMatch(guest,/Последние материалы|panel.js/)
   for(const path of ['/admin/panel.js','/admin/panel.css'])assert.equal((await get(path)).status,401)
   assert.equal((await post('/editor')).status,401)
+  assert.equal((await post('/publish')).status,401)
   assert.equal((await post('/exchange')).status,404)
   let writer=false,challenge,revoked=false
   t.mock.method(globalThis,'fetch',async(address,options)=>{
@@ -93,6 +94,7 @@ test('Guest, PKCE callback, denied user, protected assets and logout',async t=>{
     assert.match(asset.headers.get('cache-control'),/no-store/)
   }
   assert.equal((await post('/editor',cookie,'https://other.invalid')).status,403)
+  assert.equal((await post('/publish',cookie,'https://other.invalid')).status,403)
   const view=await (await post('/editor',cookie)).json()
   assert.equal(view.login,'author')
   assert.ok(!JSON.stringify(view).includes('private-token'))
@@ -101,4 +103,68 @@ test('Guest, PKCE callback, denied user, protected assets and logout',async t=>{
   assert.ok(revoked)
   assert.equal((await post('/editor',cookie)).status,401)
   assert.equal((await get('/admin/panel.js',cookie)).status,401)
+})
+
+import {publish,start} from './publish.mjs'
+const article={group:'news',data:{slug:'test',title:'Пример',summary:'Анонс',body:'Текст'}}
+function scenario(mode='ok'){
+  let head=mode==='extra'?'other':'base'
+  const writes=[]
+  const file={mode:'100644',type:'blob',path:'content/news/test.json',sha:'item'}
+  async function api(url,method='GET',body){
+    const path=url.slice(repo.length)
+    if(method!=='GET')writes.push({path,body})
+    if(path==='')return info
+    if(path==='/actions/workflows/pages.yml')return {}
+    if(path.startsWith('/pulls?'))return []
+    if(path==='/git/ref/heads/main')return {object:{sha:'base'}}
+    if(path==='/git/ref/heads/editorial')return {object:{sha:head}}
+    if(path==='/compare/base...other')return {status:'ahead'}
+    if(path==='/git/trees/other?recursive=1')return {tree:[{...file,path:'content/news/hidden.json'}]}
+    if(path==='/git/commits/base')return {tree:{sha:'base'}}
+    if(path==='/git/trees/base?recursive=1')return {tree:[]}
+    if(path==='/git/blobs')return {sha:'item'}
+    if(path==='/git/trees')return {sha:'tree'}
+    if(path==='/git/commits')return {sha:'checked'}
+    if(path==='/git/refs/heads/editorial'){assert.equal(body.force,false);head=body.sha;return {}}
+    if(path==='/git/trees/checked?recursive=1')return {tree:[file]}
+    if(path==='/pulls')return {number:42}
+    if(path.startsWith('/actions/workflows/pages.yml/runs?')){
+      const push=path.includes('event=push')
+      const sha=push?'release':'checked'
+      assert.ok(path.endsWith('head_sha='+sha))
+      return {workflow_runs:[{event:push?'push':'pull_request',status:'completed',head_sha:sha,
+        head_branch:push?'main':'editorial',head_repository:info,conclusion:mode===(push?'deploy':'build')?'failure':'success'}]}
+    }
+    if(path==='/pulls/42')return {state:'open',head:{repo:info,ref:'editorial',sha:mode==='race'?'changed':head},
+      base:{repo:info,ref:'main',sha:'base'}}
+    if(path==='/pulls/42/merge')return {merged:true,sha:'release'}
+    throw Error(path)
+  }
+  return {api,writes}
+}
+test('Publish pins the tested commit, syncs editorial and waits for Pages',async()=>{
+  const {api,writes}=scenario()
+  const job={}
+  await publish(api,article,job)
+  assert.equal(job.success,true)
+  assert.deepEqual(writes.at(-2),{path:'/pulls/42/merge',body:{sha:'checked',merge_method:'merge'}})
+  assert.deepEqual(writes.at(-1),{path:'/git/refs/heads/editorial',body:{sha:'release',force:false}})
+})
+for(const mode of ['extra','build','race','deploy'])test('Publish stops safely on '+mode,async()=>{
+  const {api,writes}=scenario(mode)
+  const job={}
+  await assert.rejects(publish(api,article,job),{status:409})
+  assert.equal(Boolean(job.success),false)
+  if(mode==='extra')assert.equal(writes.length,0)
+  assert.equal(writes.some(w=>w.path.endsWith('/merge')),mode==='deploy')
+  assert.equal(!!job.merged,mode==='deploy')
+})
+test('Double click cannot start a second release',async()=>{
+  const {api}=scenario()
+  const {job}=start(api,article,{})
+  assert.throws(()=>start(api,article,{}),{status:409})
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(job.success,true)
+  assert.equal(job.active,false)
 })
