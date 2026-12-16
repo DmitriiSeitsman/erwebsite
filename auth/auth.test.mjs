@@ -210,3 +210,34 @@ for(const overlap of [false,true])test('Diverged editorial and main, same file c
     assert.equal(writes.filter(w=>w.path==='/git/commits').length,1)
   }
 })
+
+test('Denied request identifies the operation privately and retains the draft',async t=>{
+  const {github}=await import('./editor.mjs')
+  const {api}=scenario()
+  const logs=[]
+  t.mock.method(console,'error',(...args)=>logs.push(args.join(' ')))
+  t.mock.method(globalThis,'fetch',async()=>new Response('denied',{status:403,headers:{'x-accepted-github-permissions':'pull_requests=write'}}))
+  const {job}=start((path,method,body)=>path===repo+'/pulls'&&method==='POST'?github('test-only')(path,method,body):api(path,method,body),article,{})
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(job.active,false)
+  assert.equal(job.step,3)
+  assert.match(job.message,/Черновик сохранён/)
+  assert.doesNotMatch(job.message,/GitHub|PR|ветк/)
+  assert.ok(logs[0].includes(job.code)&&logs[0].includes('POST /pulls')&&logs[0].includes('pull_requests=write'))
+  assert.ok(!logs[0].includes('test-only'))
+})
+
+test('Lost PR response and transient status errors recover without a second write',async()=>{
+  const mock=scenario()
+  let creates=0,reads=0
+  const job={}
+  await publish(async(path,method,body)=>{
+    if(path===repo+'/pulls'&&method==='POST'){creates++;throw new Error('timeout')}
+    if(creates&&path.includes('/pulls?'))return [{number:42,title:'ERwebsite · news/test',head:{sha:'checked',repo:info},base:{sha:'base'}}]
+    if(path.includes('/runs?')&&++reads===1)throw new Error('temporary error')
+    return mock.api(path,method,body)
+  },article,job,async()=>{})
+  assert.equal(creates,1)
+  assert.equal(reads,3)
+  assert.equal(job.success,true)
+})

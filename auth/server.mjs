@@ -40,7 +40,7 @@ export function createEditor(env){
       if(session?.end<=Date.now())forget()
       const valid=session&&sessions.has(sid)
       if(req.method==='GET'){
-        if(path==='/health/publish')return send(200,'erwebsite-publish-v2')
+        if(path==='/health/publish')return send(200,'erwebsite-publish-v3')
         if(path==='/health')return send(200,'erwebsite-auth')
         if(path==='/'||path==='/admin')return redirect('/admin/')
         if(path==='/login'){

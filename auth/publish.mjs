@@ -58,8 +58,17 @@ async function reconcile(api,save,head,main,base,ancestor){
 async function waitRun(api,event,branch,sha,pause){
   const path=workflow+'/runs?event='+event+'&branch='+branch+'&head_sha='+sha
   const deadline=Date.now()+15*60*1000
+  let failures=0
   while(Date.now()<deadline){
-    const {workflow_runs:runs}=await api(path)
+    let runs
+    try{
+      runs=(await api(path)).workflow_runs
+      failures=0
+    }catch(error){
+      if((error.status&&error.status!==502)||++failures>3)throw error
+      await pause(failures*4000)
+      continue
+    }
     const run=runs.find(r=>r.head_sha===sha&&r.event===event&&r.head_branch===branch&&r.head_repository?.id===repoId)
     if(run?.status==='completed'){
       if(run.conclusion!=='success')fail('Сборка завершилась без успеха. Проверьте GitHub Actions.')
@@ -72,10 +81,12 @@ async function waitRun(api,event,branch,sha,pause){
 export async function publish(api,save,job,pause=sleep){
   const problem=validate(save)
   if(problem)fail(problem)
+  job.step=1
   await permission(api)
   await api(workflow)
   const pulls=repo+'/pulls'
-  const open=await api(pulls+'?state=open&base=main&head=DmitriiSeitsman:editorial')
+  const lookup=pulls+'?state=open&base=main&head=DmitriiSeitsman:editorial'
+  const open=await api(lookup)
   const main=await ref(api,'main')
   let head=await ref(api,'editorial')
   const base=await snapshot(api,main)
@@ -93,11 +104,25 @@ export async function publish(api,save,job,pause=sleep){
       head=await reconcile(api,save,head,main,base,merge_base_commit?.sha)
     }else changed()
   }
-  job.message='Сохраняем материал в редакции…'
+  job.step=2
+  job.message='Сохраняем материал…'
   const {sha}=await editorial(api,save,head)
   checkScope(base,await snapshot(api,sha),save,true)
   if(await ref(api,'main')!==main||await ref(api,'editorial')!==sha)changed()
-  const pr=open[0]||await api(pulls,'POST',{base:'main',head:'editorial',title:marker})
+  job.step=3
+  job.message='Готовим проверку сайта…'
+  let pr=open[0]
+  if(!pr){
+    try{pr=await api(pulls,'POST',{base:'main',head:'editorial',title:marker})}
+    catch(error){
+      // A dropped response can hide a successful create. Never blindly repeat a write.
+      if(error.status&&error.status!==502)throw error
+      const matches=await api(lookup)
+      if(matches.length!==1||matches[0].title!==marker||matches[0].head.sha!==sha||
+        matches[0].head.repo?.id!==repoId||matches[0].base.sha!==main)throw error
+      pr=matches[0]
+    }
+  }
   job.pr=pr.number
   job.message='Проверяем сборку сайта…'
   await waitRun(api,'pull_request','editorial',sha,pause)
@@ -107,19 +132,22 @@ export async function publish(api,save,job,pause=sleep){
   if(current.state!=='open'||current.draft||current.head.repo?.id!==repoId||current.head.ref!=='editorial'||
     current.head.sha!==sha||current.base.ref!=='main'||current.base.sha!==main||current.base.repo?.id!==repoId||
     await ref(api,'main')!==main||await ref(api,'editorial')!==sha)changed()
-  job.message='Переносим проверенный материал в main…'
+  job.step=4
+  job.message='Применяем проверенные изменения…'
   job.merging=true
   const result=await api(path+'/merge','PUT',{sha,merge_method:'merge'})
   if(!result.merged||!result.sha)fail('GitHub не подтвердил слияние.')
   job.merged=true
-  job.message='Обновляем сайт на GitHub Pages…'
+  job.step=5
+  job.message='Обновляем страницы сайта…'
   let synced=false
   try{
     if(await ref(api,'editorial')===sha){await advance(api,result.sha);synced=true}
   }catch{/* No forced updates if another editor saved a change. */}
   await waitRun(api,'push','main',result.sha,pause)
   job.success=true
-  job.message='Опубликовано на сайте.'+(synced?'':' Проверьте синхронизацию editorial.')
+  job.message='Опубликовано на сайте.'
+  if(!synced)console.warn('publication: editorial sync deferred')
 }
 
 let running=false
@@ -129,13 +157,24 @@ export function start(api,save,session){
     fail('До окончания сессии меньше 15 минут. Выйдите и войдите снова. Черновик сохранён.')
   const problem=validate(save)
   if(problem)throw new Failure(400,problem)
-  const job=session.job={key:keyFor(save),active:true,message:'Проверяем изменения…'}
+  const job=session.job={step:1,title:save.data.title.slice(0,120),key:keyFor(save),active:true,message:'Проверяем изменения…'}
   running=true
   publish(api,save,job).catch(error=>{
-    const reason=error.status===403?'Проверьте доступ GitHub App к Actions, Contents и Pull requests.':
-      error instanceof Failure?error.message:'Ошибка связи с GitHub.'
-    job.message=(job.merged?'Материал в main. Публикация Pages не подтверждена. ':
-      job.merging?'Проверьте результат слияния в GitHub. ':'')+reason
+    const code=crypto.randomUUID().slice(0,8).toUpperCase()
+    console.error('publication',JSON.stringify({code,step:job.step,status:error.http||error.status,
+      operation:error.operation,required:error.required,pr:job.pr,reason:error instanceof Failure?error.message:'network'}))
+    job.code=code
+    if(job.merged)job.message='Изменения приняты. Обновление сайта пока не подтверждено. Повторно отправлять материал не нужно.'
+    else if(job.merging)job.message='Результат публикации пока неизвестен. Проверьте сайт или передайте код администратору.'
+    else if(error.status===403)job.message='Сервису не хватает доступа для публикации. Черновик сохранён. Передайте код администратору.'
+    else if(error.status===401)job.message='Сессия истекла. Войдите снова и откройте черновик.'
+    else if(error.status===429)job.message=error.message
+    else if(error.message?.includes('совпадает с main'))job.message='Этот материал уже сохранён в той же версии. Проверьте сайт.'
+    else if(error.message?.includes('Один файл'))job.message='Текст изменили одновременно. Черновик сохранён. Передайте код администратору для сверки.'
+    else if(error.status===409&&job.step<=2&&!/GitHub|ветки|слияние|запрос/.test(error.message))job.message=error.message
+    else if(job.step===3)job.message='Проверку сайта завершить не удалось. Черновик сохранён. Передайте код администратору.'
+    else job.message='Публикация прервана. Черновик сохранён. Если ошибка повторится, передайте код администратору.'
+    job.retry=!job.merging&&[429,502,undefined].includes(error.status)
   }).finally(()=>{job.active=false;running=false})
   return {job}
 }
