@@ -1,7 +1,7 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
 
-import {LogOut} from 'lucide-react'
+import {LogOut,Send} from 'lucide-react'
 import {request,site,closePanel} from './github'
 import {LayoutGrid,House,Newspaper,CalendarDays,Layers,Users,MapPin,Image as Picture,FileText,Settings,ExternalLink,Search,Plus,ChevronDown,ArrowRight,Pencil,Clock,Menu,X,Ellipsis,FilePenLine,Eye,Save,Download,GitPullRequest,ArrowLeft,Trash2,Check,LockKeyhole} from 'lucide-react'
 import {Mark} from '../art'
@@ -16,6 +16,7 @@ const tabs=[
   ['drafts','Черновики',FilePenLine],['settings','Настройки',Settings]
 ] as const
 type Tab=typeof tabs[number][0] | 'all'
+type Publication={key:string;active:boolean;message:string;pr?:number;success?:boolean;merged?:boolean}
 type Draft=Row & {base?:Entry; photo?:string}
 
 const repo='https://github.com/DmitriiSeitsman/erwebsite'
@@ -24,8 +25,11 @@ const fmt=(n:Entry)=>n.date?dateLabel(n.date):'Без даты'
 const byDate=(a:Row,b:Row)=>(b.data.date||'').localeCompare(a.data.date||'')
 const same=(a?:Entry,b?:Entry)=>JSON.stringify(a)===JSON.stringify(b)
 
-export default function Dashboard({published,photos,initial}:{published:Row[];photos:string[];initial?:{login:string;id:string;rows:Row[];images:Record<string,string>}}){
+export default function Dashboard({published:original,photos,initial}:{published:Row[];photos:string[];initial?:{job?:Publication;login:string;id:string;rows:Row[];images:Record<string,string>}}){
   const user=initial?.login
+  const [published,setPublished]=useState(original)
+  const [job,setJob]=useState(initial?.job)
+  const [sending,setSending]=useState(false)
   const storeKey='erwebsite:editor:v1'+(user?':'+initial!.id:'')
   const [tab,setTab]=useState<Tab>('overview')
   const [menu,setMenu]=useState(false)
@@ -36,7 +40,8 @@ export default function Dashboard({published,photos,initial}:{published:Row[];ph
   const [preview,setPreview]=useState(false)
   const [notice,setNotice]=useState('')
   const [now,setNow]=useState(0)
-  const [busy,setBusy]=useState(false)
+  const [working,setBusy]=useState(false)
+  const busy=working||sending||!!job?.active
   const [connected,setConnected]=useState(!!initial)
   const [transfer,setTransfer]=useState(false)
   const [images,setImages]=useState<Record<string,string>>(initial?.images||{})
@@ -50,7 +55,16 @@ export default function Dashboard({published,photos,initial}:{published:Row[];ph
 
   useEffect(()=>{
     setNow(Date.now())
-    try{setDrafts(JSON.parse(localStorage.getItem(storeKey)||'[]'))}catch{setNotice('Не удалось прочитать локальные черновики.')}
+    try{
+      const list:Draft[]=JSON.parse(localStorage.getItem(storeKey)||'[]')
+      if(initial?.job?.success){
+        const key=initial.job.key
+        const current=published.find(r=>keyFor(r)===key)
+        const kept=list.filter(r=>keyFor(r)!==key||!same(r.data,current?.data))
+        if(kept.length!==list.length)persist(kept)
+        else setDrafts(list)
+      }else setDrafts(list)
+    }catch{setNotice('Не удалось прочитать локальные черновики.')}
     if(initial){
       setQueue(initial.rows.filter(r=>!same(find(r,published)?.data,r.data)))
     }else if(location.hostname==='127.0.0.1' && location.port==='4186'){
@@ -68,6 +82,65 @@ export default function Dashboard({published,photos,initial}:{published:Row[];ph
     window.onbeforeunload=warn
     return ()=>{window.onbeforeunload=null}
   },[dirty])
+
+  async function publish(){
+    if(!edit||busy)return
+    const problem=validate(edit)
+    if(problem){setNotice(problem);window.scrollTo(0,0);return}
+    const other=find(edit,drafts)
+    if(other&&savedKey.current!==keyFor(edit)&&!same(other.data,edit.data)){
+      setNotice('Этот адрес занят черновиком. Выберите другой адрес.');return
+    }
+    if(!persist([edit,...drafts.filter(r=>keyFor(r)!==keyFor(edit))]))return
+    savedKey.current=keyFor(edit)
+    setSending(true);setTransfer(false);setNotice('');setDirty(false);setJob(undefined)
+    window.scrollTo(0,0)
+    try{setJob((await request('/publish',{save:edit})).job)}
+    catch(e){setNotice(e instanceof Error?e.message:'Обновите страницу для проверки статуса.')}
+    finally{setSending(false)}
+  }
+  useEffect(()=>{
+    if(!job?.active)return
+    let stopped=false,timer:number
+    async function poll(){
+      let current:Publication|undefined
+      try{
+        current=(await request('/session')).job
+        if(stopped)return
+        if(!current){setJob(undefined);setNotice('Проверьте статус в GitHub Actions.');return}
+        if(!current.active){
+          const key=current.key
+          const fresh=await request('/editor')
+          if(stopped)return
+          setPublished(fresh.published);setImages(fresh.images)
+          setQueue(fresh.rows.filter((r:Row)=>!same(find(r,fresh.published)?.data,r.data)))
+          const row=fresh.rows.find((r:Row)=>keyFor(r)===key)
+          if(row){
+            const list:Draft[]=JSON.parse(localStorage.getItem(storeKey)||'[]')
+            const matches=(r:Draft)=>keyFor(r)===key&&same(r.data,row.data)
+            if(current.success){
+              persist(list.filter(r=>!matches(r)))
+              setEdit(r=>r&&matches(r)?null:r)
+            }else{
+              persist(list.map(r=>matches(r)?{...r,base:row.data}:r))
+              setEdit(r=>r&&matches(r)?{...r,base:row.data}:r)
+            }
+          }
+        }
+        setNotice('');setJob(current)
+        if(!current.active)return
+      }catch{
+        if(stopped)return
+        if(current&&!current.active){
+          setJob(current);setNotice('Обновите страницу для получения свежего списка материалов.');return
+        }
+        setNotice('Нет связи с редакцией. Повторяем проверку статуса…')
+      }
+      timer=window.setTimeout(poll,5000)
+    }
+    timer=window.setTimeout(poll,2500)
+    return ()=>{stopped=true;clearTimeout(timer)}
+  },[job?.active])
 
   async function logout(){
     if(!leave())return
@@ -226,7 +299,15 @@ export default function Dashboard({published,photos,initial}:{published:Row[];ph
         <a className="visit" target="_blank" href={site}><ExternalLink/><span>Открыть сайт</span></a>
       </div>
       <div className="canvas">
+        {job&&<div role="status" className={'publication '+(job.active?'pending':job.success?'done':'problem')}>
+          <div><strong>{job.message}</strong><small>{job.key}</small></div>
+          {job.pr&&<a href={repo+'/pull/'+job.pr} target="_blank" rel="noopener">PR #{job.pr}</a>}
+          {job.success?<a href={site} target="_blank" rel="noopener">Открыть сайт</a>:
+            job.pr&&<a href={repo+'/actions'} target="_blank" rel="noopener">Сборки</a>}
+          {!job.active&&<button aria-label="Закрыть сообщение" onClick={()=>setJob(undefined)}><X/></button>}
+        </div>}
         {notice&&<div className="notice" role="status">{notice}<button onClick={()=>setNotice('')} aria-label="Закрыть"><X/></button></div>}
+        <div inert={sending||!!job?.active}>
         {edit&&d?<div className="editing">
           <button onClick={()=>go(tab==='home'?'overview':tab)}><ArrowLeft/>Назад</button>
           <div className="head"><h1>{home?'Главная страница':contacts?'Контакты':sections[edit.group]}</h1>
@@ -255,7 +336,8 @@ export default function Dashboard({published,photos,initial}:{published:Row[];ph
             </div>}
           </div>}
           <div className="buttons">
-            <button disabled={busy} className="primary" onClick={saveDraft}><Save/>Сохранить черновик</button>
+            {user&&<button disabled={busy} className="primary" onClick={publish}><Send/>{sending||job?.active?'Публикуем…':'Опубликовать'}</button>}
+            <button disabled={busy} className={user?'':'primary'} onClick={saveDraft}><Save/>Сохранить черновик</button>
             <button disabled={busy} onClick={()=>{const error=validate(edit);setNotice(error);setTransfer(!error)}}><GitPullRequest/>В редакцию</button>
             {find(edit,drafts)&&<button aria-label="Удалить черновик" onClick={()=>{if(confirm('Удалить локальный черновик?')&&persist(drafts.filter(r=>keyFor(r)!==keyFor(edit)))){setEdit(null);setDirty(false);setTab('drafts');setNotice('')}}}><Trash2/>Удалить черновик</button>}
           </div>
@@ -302,7 +384,7 @@ export default function Dashboard({published,photos,initial}:{published:Row[];ph
             <a href={repo+'/compare/main...editorial'} target="_blank" rel="noopener">Проверить изменения <ExternalLink/></a></div>
         </>}
       </div>
-    </div>
+    </div></div>
     <div className="dock">{([['overview','Обзор',LayoutGrid],['news','Новости',Newspaper],['events','События',CalendarDays]] as const).map(([id,label,Icon])=><button key={id} className={id===tab?'active':''} onClick={()=>go(id)}><Icon/>{label}</button>)}<button onClick={()=>setMenu(true)}><Ellipsis/>Ещё</button></div>
     <dialog ref={picker}><div className="box"><div className="boxhead"><h2>Создать</h2><button onClick={()=>picker.current?.close()} aria-label="Закрыть"><X/></button></div>
       {tabs.slice(2,9).map(([id,label,Icon])=>id!=='media'&&<button key={id} onClick={()=>create(id as Group)}><Icon/>{label}</button>)}</div></dialog>

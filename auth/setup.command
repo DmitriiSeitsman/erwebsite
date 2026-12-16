@@ -50,14 +50,14 @@ git archive "$sha" | tar -xf - -C "$work/source"
   npm ci --no-audit --no-fund
   npm run build:panel
   node --test auth/auth.test.mjs
-  COPYFILE_DISABLE=1 tar -cf "$work/app.tar" auth src/model.ts
+  COPYFILE_DISABLE=1 COPY_EXTENDED_ATTRIBUTES_DISABLE=1 tar -cf "$work/app.tar" auth src/model.ts
 )
 hash=$(shasum -a 256 "$work/app.tar" | cut -d' ' -f1)
 remote=$("$sshcmd[@]" "$target" 'set -e; dir=$(mktemp -d /tmp/erwebsite.XXXXXXXXXX); cat > "$dir/app.tar"; echo "$dir"' < "$work/app.tar")
 [[ "$remote" =~ '^/tmp/erwebsite\.[A-Za-z0-9]+$' ]] || exit 1
 if "$sshcmd[@]" "$target" 'test ! -e /opt/erwebsite-auth/host'; then
-  print 'Создайте GitHub App. Только Contents → Read and write. Install App → Only select repositories → erwebsite. Затем General → Generate a new client secret.'
-  open 'https://github.com/settings/apps/new?name=ERwebsite-SPb-1495463117&url=https%3A%2F%2Fdmitriiseitsman.github.io%2Ferwebsite%2F&callback_urls%5B%5D=https%3A%2F%2Fdmitriiseitsman.github.io%2Ferwebsite%2Fadmin%2F&public=false&webhook_active=false&contents=write'
+  print 'Создайте GitHub App. Contents и Pull requests → Read and write, Actions → Read-only. Install App → Only select repositories → erwebsite. Затем General → Generate a new client secret.'
+  open 'https://github.com/settings/apps/new?name=ERwebsite-SPb-1495463117&url=https%3A%2F%2Fdmitriiseitsman.github.io%2Ferwebsite%2F&callback_urls%5B%5D=https%3A%2F%2Fdmitriiseitsman.github.io%2Ferwebsite%2Fadmin%2F&public=false&webhook_active=false&contents=write&pull_requests=write&actions=read'
 fi
 "$sshcmd[@]" -t "$target" "sudo bash -ec 'dir=\$(mktemp -d); cd \"\$dir\"; cp $remote/app.tar .; echo \"$hash  app.tar\" | sha256sum --check; tar --no-same-owner -xf app.tar; bash auth/deploy.sh $host $sha; cd /; rm -rf -- \"\$dir\"' && rm -f $remote/app.tar && rmdir $remote"
 curl -fsS "https://$host/health" | grep -qx erwebsite-auth
