@@ -54,8 +54,8 @@ export default function Home(){
       <div className="row heading"><h2>Новости</h2><Link href="/news/">Все новости <ArrowRight size={18}/></Link></div>
       <Cards items={getNews().slice(0,3)}/>
     </section>
-    <div className="tint block"><div className="wrap split">
-      <section id="events"><h2>События</h2><Agenda items={getRecords('events')}/></section>
+    <div className="tint block"><div className="wrap">
+      <section id="events"><h2>События</h2><Agenda calendar items={getRecords('events')}/></section>
       <section className="about" id="about"><h2>О проекте</h2><p>{home.body}</p><Link className="resource" href="/about/">Подробнее о проекте →</Link></section>
     </div></div>
     {groups.map(([group,label])=>{

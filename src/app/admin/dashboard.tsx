@@ -1,4 +1,5 @@
 'use client'
+import {Calendar,periodName} from '../calendar'
 import {useEffect,useRef,useState} from 'react'
 
 import {LogOut,Send,LoaderCircle,CircleAlert} from 'lucide-react'
@@ -52,6 +53,7 @@ export default function Dashboard({published:original,photos,initial}:{published
   const [job,setJob]=useState(initial?.job)
   const [sending,setSending]=useState(false)
   const storeKey='erwebsite:editor:v1'+(user?':'+initial!.id:'')
+  const [period,selectPeriod]=useState('')
   const [tab,setTab]=useState<Tab>('overview')
   const [menu,setMenu]=useState(false)
   const [q,setQ]=useState('')
@@ -206,7 +208,7 @@ export default function Dashboard({published:original,photos,initial}:{published
   function leave(){return !busy&&(!dirty||confirm('Закрыть без сохранения последних изменений?'))}
   function go(next:Tab){
     if(!leave())return
-    setTab(next);setMenu(false);setEdit(null);setQ('');setDirty(false);setNotice('');setTransfer(false)
+    selectPeriod('');setTab(next);setMenu(false);setEdit(null);setQ('');setDirty(false);setNotice('');setTransfer(false)
     window.scrollTo(0,0)
     if(next==='home')openRow(published.find(x=>keyFor(x)==='settings/home')!)
   }
@@ -218,9 +220,9 @@ export default function Dashboard({published:original,photos,initial}:{published
     setMenu(false);setPreview(false);setDirty(false);setNotice('');setTransfer(false)
     window.scrollTo(0,0)
   }
-  function create(group:Group){
+  function create(group:Group,date=moscowDate()){
     picker.current?.close()
-    openRow({group,data:{slug:'',title:'',body:'',...(['events','news'].includes(group)?{date:moscowDate()}:{} )}})
+    openRow({group,data:{slug:'',title:'',body:'',...(['events','news'].includes(group)?{date}:{} )}})
   }
   function update(patch:Partial<Entry>,photo=edit?.photo){
     if(!edit)return
@@ -287,6 +289,9 @@ export default function Dashboard({published:original,photos,initial}:{published
   const visible=rows.filter(r=>q.trim()?Object.values(r.data).join(' ').toLowerCase().includes(q.trim().toLowerCase()):
     tab==='drafts'?find(r,drafts):tab==='all'||tab==='overview'?r.group!=='settings':r.group===tab)
   if((tab==='team'||tab==='directions')&&!q.trim())visible.sort((a,b)=>byOrder(a.data,b.data))
+  const schedule=tab==='events'&&!q.trim()
+  const records=schedule?visible.filter(r=>r.data.date?.startsWith(period)||!period)
+    .sort((a,b)=>eventTime(a.data)-eventTime(b.data)):visible
   const overview=tab==='overview'&&!q.trim()&&!edit
   const heading=q.trim()?'Результаты поиска':tab==='all'?'Все материалы':tabs.find(t=>t[0]===tab)?.[1]
   function status(r:Row){
@@ -448,16 +453,22 @@ export default function Dashboard({published:original,photos,initial}:{published
           </div>}
           {tab==='drafts'&&!q.trim()&&<div className="box"><label>Открыть черновик с другого устройства <input type="file" accept=".json" disabled={busy} onChange={e=>{importDraft(e.target.files?.[0]);e.target.value=''}}/></label></div>}
           {tab==='media'&&!q.trim()?<div className="box"><p>Загрузить новое фото можно при редактировании материала.</p><div className="gallery">{media.map(id=><a href={source(id)} key={id} download={id+'.webp'}><img alt="" src={source(id)}/>{names[id]||'Фотография'} <Download/></a>)}</div></div>:
+          <div className={schedule?'schedule':'record-list'}>
+          {schedule&&<Calendar items={visible.map(r=>r.data)} period={period} select={selectPeriod} now={now}/>}
           <div className="box">
+            {schedule&&<>
+              <h2 className="schedule-title" aria-live="polite">{period?periodName(period):'Все события'}</h2>
+              {period.length===10?<button className="primary" onClick={()=>create('events',period)}><Plus/>Добавить на эту дату</button>:<p>Выберите день, чтобы добавить событие на эту дату. На сайте появятся только опубликованные мероприятия.</p>}
+            </>}
             {overview&&<div className="boxhead"><h2>Последние материалы</h2><button onClick={()=>go('all')}>Все материалы <ArrowRight/></button></div>}
-            {(overview?visible.slice(0,4):visible).map(r=>
+            {(overview?visible.slice(0,4):records).map(r=>
               <button className="record" key={keyFor(r)} onClick={()=>openRow(r)}>
                 <img alt="" src={r.photo||source(r.data.cover)}/>
-                <span className="caption">{r.group==='settings'?(r.data.slug==='home'?'Главная страница':'Контакты'):r.data.title}<small>{r.data.date?fmt(r.data):sections[r.group]}</small></span>
+                <span className="caption">{r.group==='settings'?(r.data.slug==='home'?'Главная страница':'Контакты'):r.data.title}<small>{r.data.date?fmt(r.data):sections[r.group]}{r.group==='events'&&r.data.time&&' · '+r.data.time+' МСК'}</small></span>
                 {status(r)}<Pencil size={17}/>
               </button>)}
-            {!visible.length&&<p>{q?'Ничего не найдено':'Здесь пока нет материалов.'}</p>}
-          </div>}
+            {!records.length&&<p>{schedule&&period?'На этот период событий нет.':q?'Ничего не найдено':'Здесь пока нет материалов.'}</p>}
+          </div></div>}
           {overview&&<div className="box"><h2>Ближайшие события</h2>
             <div className="dates">{upcoming.length?upcoming.slice(0,2).map(r=><button key={keyFor(r)} onClick={()=>openRow(r)}>
               <b>{r.data.date!.slice(8)}<small>{new Date(r.data.date!).toLocaleDateString('ru-RU',{month:'short',timeZone:'UTC'})}</small></b>

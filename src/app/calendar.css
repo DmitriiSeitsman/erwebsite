@@ -1,0 +1,30 @@
+.schedule{display:grid;grid-template-columns:minmax(320px, .75fr) minmax(0,1.25fr);gap:clamp(20px,4vw,60px);align-items:start}
+.month-picker{min-width:0;min-height:360px;background:white;border:1px solid #d5e3f6;border-radius:22px;box-shadow:0 10px 32px #194d890d;padding:clamp(10px,1.6vw,22px);color:var(--ink)}
+.month-tools,.month-actions{display:flex;align-items:center;justify-content:space-between}
+.month-tools strong,.schedule-title{font-size:19px;font-weight:800;}
+.month-tools strong::first-letter,.schedule-title::first-letter{text-transform:uppercase}
+.month-picker button{display:flex;align-items:center;justify-content:center;position:relative;padding:0;min-width:0;height:40px;font-size:15px;font-weight:700;border-radius:12px;color:var(--ink);background:transparent}
+.month-picker .month-tools button{width:40px;background:#eff5ff;color:var(--blue)}
+.month-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin:12px 0}
+.month-grid>span{text-align:center;color:#586e8b;font-size:13px;font-weight:700;padding-bottom:5px}
+.month-grid>span:nth-child(n+6){color:#c32345}
+.event-dots{display:inline-flex;gap:3px;color:var(--red,#e71939)}
+.event-dots i{width:5px;height:5px;border-radius:50%;background:currentColor}
+.month-grid .event-dots{position:absolute;bottom:4px;left:50%;transform:translateX(-50%)}
+.month-key,.month-key>span{display:flex;align-items:center;justify-content:center;gap:5px}
+.month-key{flex-wrap:wrap;gap:6px 14px;margin:14px 0;color:#506480;font-size:12px;font-weight:650}
+.month-grid button[aria-current]{box-shadow:inset 0 0 0 1.5px var(--blue);color:var(--blue)}
+.month-picker button:hover{background:#e5efff;color:var(--blue)}
+.month-picker button[aria-pressed=true]{background:var(--blue);color:white}
+.month-grid button[aria-pressed=true] span{color:white}
+.month-actions{border-top:1px solid #e2eafa;padding-top:12px}
+.month-actions button{color:var(--blue);font-size:14px;padding:0 12px}
+.schedule-title{margin:0 0 12px}
+#events+.about{margin-top:42px}
+#events .event{padding:16px 10px;border-radius:12px}
+#events .event strong{min-width:0}
+#events .event strong small{display:block;margin-top:4px;font-weight:500}
+.desk .schedule .box{padding:16px}
+.desk .schedule .primary{margin:12px 0;white-space:normal}
+@media(max-width:820px){.schedule{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:1140px){.desk .schedule{grid-template-columns:minmax(0,1fr)}}

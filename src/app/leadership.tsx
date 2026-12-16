@@ -1,6 +1,6 @@
 'use client'
 import {useRef,useState} from 'react'
-import {ArrowLeft,ArrowRight,ArrowUpRight,X} from 'lucide-react'
+import {ArrowLeft,ArrowRight,X} from 'lucide-react'
 import type {Entry} from '../model'
 import {Skyline} from './skyline'
 import {imageUrl} from './cards'
@@ -28,7 +28,7 @@ export function Leadership({people}:{people:Entry[]}){
         dialog.current?.scrollTo(0,0)
       }}>
         <img className={p.slug==='khodarinova'?'office':''} src={imageUrl(p.cover!)} alt=""/>
-        <span className="arr"><ArrowUpRight/></span>
+        <span className="arr" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="M14 5h5v5M19 5l-6 6"/><path d="M10 19H5v-5M5 19l6-6"/></svg></span>
         <div><small>{p.summary}</small><h3><Name title={p.title}/></h3><p>{p.body}</p></div>
       </button>)}</div>
     <dialog ref={dialog} id="profile" aria-labelledby="profileName" aria-describedby="profileRole position"
