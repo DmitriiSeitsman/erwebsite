@@ -3,7 +3,10 @@ import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { getNews } from '../../../news'
 export function generateStaticParams() {
-  return getNews().map(({slug}) => ({slug}))
+  // Static export requires a parameter even for an empty archive.
+  // An underscore is invalid in an article slug, so this always renders notFound().
+  const params=getNews().map(({slug}) => ({slug}))
+  return params.length?params:[{slug:'_empty'}]
 }
 export default async function Article({params}: {params: Promise<{slug:string}>}) {
   const {slug} = await params

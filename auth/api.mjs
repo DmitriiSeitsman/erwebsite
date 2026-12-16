@@ -61,6 +61,7 @@ export async function route(path,req,env,body,session){
   if(!auth.startsWith('Bearer '))throw expired()
   const token=await open(key,'session',auth.slice(7))
   if(path==='/logout'){await revoke(env,token);return {ok:true}}
+  if(path==='/publish'&&body?.remove)return start(github(token),body.remove,session,true)
   if(path==='/publish'&&body?.save)return start(github(token),body.save,session)
   if(path==='/editor')return editorial(github(token),body.save)
   throw new Failure(404,'Неизвестный запрос.')

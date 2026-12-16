@@ -38,7 +38,7 @@ export async function permission(api){
 }
 const contentPath=/^content\/([a-z]+)\/([a-z0-9-]+)\.json$/
 const imagePath=/^public\/images\/(media-[a-f0-9]{24})\.webp$/
-async function readRow(api,file){
+export async function readRow(api,file){
   const [,group,slug]=file.path.match(contentPath)
   const blob=await api(repo+'/git/blobs/'+file.sha)
   const data=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(blob.content),c=>c.charCodeAt(0))))

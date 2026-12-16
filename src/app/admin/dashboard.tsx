@@ -17,7 +17,7 @@ const tabs=[
   ['drafts','Черновики',FilePenLine],['settings','Настройки',Settings]
 ] as const
 type Tab=typeof tabs[number][0] | 'all'
-type Publication={key:string;title?:string;step?:number;retry?:boolean;code?:string;active:boolean;message:string;pr?:number;success?:boolean;merged?:boolean}
+type Publication={removing?:boolean;key:string;title?:string;step?:number;retry?:boolean;code?:string;active:boolean;message:string;pr?:number;success?:boolean;merged?:boolean}
 type Draft=Row & {base?:Entry; photo?:string}
 
 const repo='https://github.com/DmitriiSeitsman/erwebsite'
@@ -68,6 +68,7 @@ export default function Dashboard({published:original,photos,initial}:{published
   const [connected,setConnected]=useState(!!initial)
   const [transfer,setTransfer]=useState(false)
   const [images,setImages]=useState<Record<string,string>>(initial?.images||{})
+  const removal=useRef<HTMLDialogElement>(null)
   const picker=useRef<HTMLDialogElement>(null)
   const token=useRef('')
   const savedKey=useRef('')
@@ -106,6 +107,15 @@ export default function Dashboard({published:original,photos,initial}:{published
     return ()=>{window.onbeforeunload=null}
   },[dirty])
 
+  async function removePublished(){
+    removal.current?.close()
+    if(!removable||busy||dirty||pendingOther||outdated)return
+    setSending(true);setTransfer(false);setNotice('');setJob(undefined)
+    window.scrollTo(0,0)
+    try{setJob((await request('/publish',{remove:removable})).job)}
+    catch(e){setNotice(e instanceof Error?e.message:'Обновите страницу для проверки статуса.')}
+    finally{setSending(false)}
+  }
   async function publish(){
     if(!edit||busy)return
     const problem=validate(edit)
@@ -138,7 +148,11 @@ export default function Dashboard({published:original,photos,initial}:{published
           setPublished(fresh.published);setImages(fresh.images)
           setQueue(fresh.rows.filter((r:Row)=>!same(find(r,fresh.published)?.data,r.data)))
           const row=fresh.rows.find((r:Row)=>keyFor(r)===key)
-          if(row){
+          if(current.removing){
+            if(current.merged||current.success){
+              setEdit(null);setDirty(false);savedKey.current=''
+            }
+          }else if(row){
             const list:Draft[]=JSON.parse(localStorage.getItem(storeKey)||'[]')
             const matches=(r:Draft)=>keyFor(r)===key&&same(r.data,row.data)
             if(current.success){
@@ -313,6 +327,8 @@ export default function Dashboard({published:original,photos,initial}:{published
   const leader=edit?.group==='team'
   const news=edit?.group==='news'
   const event=edit?.group==='events'
+  const removable=user&&edit?.base&&(news||event)&&!find(edit,queue)&&!find(edit,drafts)
+    ?find(edit,published):undefined
   function field(key:keyof Entry,label:string,type='text',required=true){
     const props={value:d?.[key]||'',required,disabled:busy||(key==='slug'&&(!!edit?.base||!!savedKey.current)),onChange:(e:React.ChangeEvent<HTMLInputElement|HTMLTextAreaElement>)=>update({[key]:e.target.value})}
     return <label>{label}{type==='area'?<textarea {...props} rows={key==='body'?8:2}/>:<input {...props} type={type}/>}</label>
@@ -337,7 +353,7 @@ export default function Dashboard({published:original,photos,initial}:{published
       </div>
       <div className="canvas">
         {sending&&edit&&<Progress job={{active:true,step:1,key:keyFor(edit),title:edit.data.title,message:'Готовим материал…'}} close={()=>{}}/>}
-        {job&&<Progress job={job} close={()=>setJob(undefined)} retry={edit&&keyFor(edit)===job.key&&!outdated&&!pendingOther?publish:undefined}/>}
+        {job&&<Progress job={job} close={()=>setJob(undefined)} retry={edit&&keyFor(edit)===job.key&&!outdated&&!pendingOther?(job.removing?()=>removal.current?.showModal():publish):undefined}/>}
         {notice&&<div className="notice" role="status">{notice}<button onClick={()=>setNotice('')} aria-label="Закрыть"><X/></button></div>}
         <div inert={sending||!!job?.active}>
         {edit&&d?<div className="editing">
@@ -430,6 +446,21 @@ export default function Dashboard({published:original,photos,initial}:{published
             {user?<a download={d.slug+'.draft.json'} href={'data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(edit))}><Download/>Скачать копию</a>:<button disabled={busy} onClick={()=>{const error=validate(edit);setNotice(error);setTransfer(!error)}}><GitPullRequest/>В редакцию</button>}
             {find(edit,drafts)&&<button aria-label="Удалить черновик" onClick={()=>{if(confirm('Удалить локальный черновик?')&&persist(drafts.filter(r=>keyFor(r)!==keyFor(edit)))){setEdit(null);setDirty(false);setTab('drafts');setNotice('')}}}><Trash2/>Удалить черновик</button>}
           </div>
+          {removable&&<div className="remove-material">
+            <button className="danger" disabled={busy||dirty||!!outdated||!!pendingOther} onClick={()=>removal.current?.showModal()}><Trash2/>Удалить с сайта</button>
+            {dirty&&<small>Сначала сохраните или отмените правки.</small>}
+            <dialog ref={removal} aria-labelledby="remove-title" aria-describedby="remove-description">
+              <div className="box">
+                <h2 id="remove-title">{news?'Удалить новость?':'Удалить мероприятие?'}</h2>
+                <p id="remove-description">«{removable.data.title}» {news?'исчезнет из ленты, поиска и со страницы клуба. Ссылка на новость перестанет работать.':'исчезнет из календаря, архива и со страницы клуба.'} Фотографии останутся в медиатеке.</p>
+                <div className="buttons">
+                  <button autoFocus onClick={()=>removal.current?.close()}>Отмена</button>
+                  <button disabled={busy} className="danger" onClick={removePublished}><Trash2/>Удалить с сайта</button>
+                </div>
+              </div>
+            </dialog>
+          </div>}
+          {user&&(news||event)&&find(edit,published)&&find(edit,drafts)&&<p>Чтобы удалить публикацию с сайта, сначала удалите локальный черновик и снова откройте материал.</p>}
           {!user&&transfer&&<div className="handover">
             <b>Ветка editorial публичная. Передавайте только согласованные материалы.</b>
             <a download={d.slug+'.draft.json'} href={'data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(edit))}><Download/>Скачать черновик с обложкой</a>

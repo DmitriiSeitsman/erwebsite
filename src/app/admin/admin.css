@@ -168,3 +168,9 @@
 .fields details summary{cursor:pointer;font-weight:750}
 .fields details p{margin:10px 0}
 .fields .choices button[aria-pressed]{display:block;text-align:center}
+.remove-material{border-top:1px solid var(--line);margin-top:22px;padding-top:16px}
+.desk button.danger{color:#b51c38;background:#fff0f3}
+.desk button.danger:hover:not(:disabled){background:#b51c38;color:white}
+.desk .remove-material button:disabled{cursor:not-allowed}
+.remove-material dialog p{margin-top:14px;overflow-wrap:anywhere}
+.remove-material .buttons{justify-content:flex-end}

@@ -241,3 +241,52 @@ test('Lost PR response and transient status errors recover without a second writ
   assert.equal(reads,3)
   assert.equal(job.success,true)
 })
+
+const meeting={group:'events',data:{slug:'meet',title:'Встреча',body:'Описание',date:'2027-01-15',time:'12:00',venue:'Зал'}}
+function removalScenario(row,mode='ok'){
+  const mock=scenario(mode)
+  const file={path:'content/'+row.group+'/'+row.data.slug+'.json',mode:'100644',type:'blob',sha:'item'}
+  const image={...file,path:'public/images/photo0.webp',sha:'keep'}
+  const api=async(url,method='GET',body)=>{
+    const path=url.slice(repo.length)
+    if(path==='/git/trees/base?recursive=1')return {tree:[file,image]}
+    if(path==='/git/blobs/item')return {content:Buffer.from(JSON.stringify(row.data)).toString('base64')}
+    if(path==='/git/trees/checked?recursive=1')return {tree:mode==='extraDeletion'?[]:[image]}
+    if(mode==='retry'){
+      if(path==='/git/ref/heads/editorial')return {object:{sha:'checked'}}
+      if(path==='/compare/base...checked')return {status:'ahead'}
+      if(path.startsWith('/pulls?'))return [{number:42,title:'ERwebsite · Удаление · news/test',head:{sha:'checked'}}]
+      if(path==='/pulls/42')return {state:'open',head:{repo:info,ref:'editorial',sha:'checked'},base:{repo:info,ref:'main',sha:'base'}}
+    }
+    return mock.api(url,method,body)
+  }
+  return {api,writes:mock.writes,file}
+}
+for(const row of [article,meeting])test('Delete only the selected published '+row.group+' record after checks',async()=>{
+  const {api,writes,file}=removalScenario(row)
+  const {job}=start(api,row,{},true)
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(job.success,true)
+  assert.match(job.message,/удалён/)
+  assert.deepEqual(writes[0],{path:'/git/trees',body:{base_tree:'base',tree:[{...file,sha:null}]}})
+  assert.equal(writes.at(-2).path,'/pulls/42/merge')
+})
+test('Removal rejects stale content, other sections and non-writers',async()=>{
+  const {api,writes}=removalScenario(article)
+  await assert.rejects(publish(api,{...article,data:{...article.data,title:'old'}},{removing:true}),/изменился/)
+  assert.throws(()=>start(api,{...article,group:'team'},{},true),{status:400})
+  await assert.rejects(publish(async()=>({...info,permissions:{push:false}}),article,{removing:true}),{status:403})
+  assert.equal(writes.length,0)
+})
+for(const mode of ['extraDeletion','race','build'])test('Removal blocks merge on '+mode,async()=>{
+  const {api,writes}=removalScenario(article,mode)
+  await assert.rejects(publish(api,article,{removing:true}),{status:409})
+  assert.ok(!writes.some(w=>w.path.endsWith('/merge')))
+})
+test('Interrupted deletion resumes without duplicate commits or PRs',async()=>{
+  const {api,writes}=removalScenario(article,'retry')
+  const job={removing:true}
+  await publish(api,article,job)
+  assert.ok(job.success)
+  assert.deepEqual(writes.map(w=>w.path),['/pulls/42/merge','/git/refs/heads/editorial'])
+})
