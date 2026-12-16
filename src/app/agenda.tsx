@@ -11,7 +11,7 @@ export function Agenda({items}:{items:Entry[]}){
     return ()=>clearInterval(id)
   },[])
   const sorted=[...items].sort((a,b)=>eventTime(a)-eventTime(b))
-  const card=(n:Entry)=><Detail key={n.slug} item={n} className="event">
+  const card=(n:Entry)=><Detail key={n.slug} item={n} className="event card-lift">
     <b>{n.date!.slice(-2)}</b>
     <small>{new Date(n.date!).toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).replace(/^\d+ /,'')}<br/>{n.time} МСК</small>
     <strong>{n.title}</strong><span className="arr"><ArrowUpRight/></span>

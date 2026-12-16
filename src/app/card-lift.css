@@ -1,0 +1,15 @@
+.card-lift {
+  transition: box-shadow .25s, transform .25s, border-color .25s;
+}
+
+@media (hover: hover) {
+  .card-lift:is(:hover, :focus-visible) {
+    box-shadow: 0 12px 30px #194d8920;
+    transform: translateY(-3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-lift { transition: none }
+  .card-lift:is(:hover, :focus-visible) { transform: none }
+}

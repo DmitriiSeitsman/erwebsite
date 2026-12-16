@@ -27,7 +27,7 @@ export default function Contest(){
       <section key={heading}>
         <h2>{heading}</h2>
         <div className="project-grid">{items.map(([note,title,text],i)=>
-          <article className="project-card" key={title}><div>
+          <article className="project-card card-lift" key={title}><div>
             <small>{label} 0{i+1}{note&&' · '+note}</small>
             <h3>{title}</h3>
             <p>{text}</p>

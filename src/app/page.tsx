@@ -61,7 +61,7 @@ export default function Home(){
     {groups.map(([group,label])=>{
       const list=getRecords(group)
       return list.length?<section className="wrap block" key={group} id={group}>
-        <h2>{label}</h2><div className="grid">{list.map(n=><article key={n.slug}>
+        <h2>{label}</h2><div className="grid">{list.map(n=><article className="card-lift" key={n.slug}>
           {n.cover&&<img className="cover" src={imageUrl(n.cover)} alt=""/>}
           <h3>{n.title}</h3><p>{n.body}</p>
           {n.url&&<a className="resource" href={n.url}>Открыть ↗</a>}

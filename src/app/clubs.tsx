@@ -10,7 +10,7 @@ export function Clubs(){
     <h2 id="direction-theme-8">Направления работы</h2>
     <div className="project-grid">{clubs.map((club,i)=>{
       const contact=team.find(p=>p.slug===club.leader)?.title||club.coordinator
-      return <Link href={'/clubs/'+club.slug+'/'} className="project-card club-link" key={club.slug} id={'direction-'+club.slug}>
+      return <Link href={'/clubs/'+club.slug+'/'} className="project-card club-link card-lift" key={club.slug} id={'direction-'+club.slug}>
         {club.slug==='theme-6'&&<span id="direction-theme-7"/>}
         <img loading="lazy" src={imageUrl(club.cover||'petersburg')} alt=""/>
         <div>
