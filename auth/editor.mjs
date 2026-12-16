@@ -1,4 +1,4 @@
-import {sections,validate,keyFor} from '../src/model.ts'
+import {sections,checkReferences,validate,keyFor} from '../src/model.ts'
 export const repo='/repos/DmitriiSeitsman/erwebsite'
 export const repoId=1495463117
 export class Failure extends Error {
@@ -74,7 +74,7 @@ export async function editorial(api,save,expected){
     }
     return {rows:result,images,published}
   }
-  const problem=validate(save)
+  const problem=validate(save)||checkReferences(save.data,path=>files.some(f=>f.path===path))
   if(problem)throw new Failure(400,problem)
   const path='content/'+keyFor(save)+'.json'
   const old=rows.find(f=>f.path===path)

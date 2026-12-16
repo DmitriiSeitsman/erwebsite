@@ -7,7 +7,7 @@ import {LayoutGrid,House,Newspaper,CalendarDays,Layers,Users,MapPin,Image as Pic
 import {Mark} from '../art'
 import {Skyline} from '../skyline'
 const imageUrl=(name:string)=>site+'images/'+(/^[012]$/.test(name)?'photo'+name:name)+'.webp'
-import {type Entry,type Row,type Group,sections,byOrder,validate,keyFor,moscowDate,dateLabel,eventTime} from '../../model'
+import {type Entry,type Row,type Group,sections,byOrder,galleryIds,validate,keyFor,moscowDate,dateLabel,eventTime} from '../../model'
 
 const tabs=[
   ['overview','Обзор',LayoutGrid],['home','Главная страница',House],['news','Новости',Newspaper],
@@ -299,6 +299,12 @@ export default function Dashboard({published:original,photos,initial}:{published
   const d=edit?.data
   const home=edit?.group==='settings'&&d?.slug==='home'
   const contacts=edit?.group==='settings'&&!home
+  const club=edit?.group==='directions'
+  const options=(group:Group)=>published.filter(r=>r.group===group).map(r=>r.data).sort(byOrder)
+  const clubOptions=options('directions')
+  const profile=options('team').find(p=>p.slug===d?.leader)
+  const selected=d?galleryIds(d):[]
+  const library=media.filter(id=>id.startsWith('media-'))
   const leader=edit?.group==='team'
   const news=edit?.group==='news'
   const event=edit?.group==='events'
@@ -338,16 +344,53 @@ export default function Dashboard({published:original,photos,initial}:{published
             {d.date&&<p>{fmt(d)} {d.time} {d.venue}</p>}
             {d.summary&&<strong>{d.summary}</strong>}
             {d.cover&&<img src={edit.photo||source(d.cover)} alt=""/>}<p>{d.body}</p>
+            {d.club&&<p>Клуб · {clubOptions.find(c=>c.slug===d.club)?.title}</p>}
+            {club&&<>
+              <p>{d.category}</p><p>{d.details}</p><p>{d.goals}</p>
+              {(profile?.cover||d.portrait)&&<img src={source(profile?.cover||d.portrait)} alt="Портрет"/>}
+              <strong>{profile?.title||d.coordinator}</strong><p>{profile?.body||d.position}</p>
+              <div className="gallery">{selected.map(id=><img key={id} src={source(id)} alt=""/>)}</div>
+            </>}
             {[d.url,d.regional,d.federal].map((url,i)=>url&&<p key={i}>{url}</p>)}</div>:
           <div className="fields">
             {field('title',leader?'Фамилия, имя и отчество':contacts?'Регион':home?'Название на баннере':'Название',home?'area':'text')}
             {!home&&!contacts&&field('slug','Адрес · латиница, цифры и дефисы')}
-            {edit.group==='directions'&&<>{field('category','Категория','text',false)}{field('coordinator','Координатор или отметка о вакансии','text',false)}</>}
+            {club&&field('category','Категория','text',false)}
+            {(news||event)&&<label>Клуб<select value={d.club||''} onChange={e=>update({club:e.target.value})}>
+              <option value="">Без привязки к клубу</option>
+              {clubOptions.map(c=><option key={c.slug} value={c.slug}>{c.title}</option>)}
+            </select></label>}
             {leader&&<>{field('summary','Роль в движении')}{field('order','Порядок показа (1–999)','number',false)}</>}
             {(news||event)&&field('date','Дата','date',event)}
             {event&&<>{field('time','Время · Москва','time')}{field('venue','Место встречи')}</>}
             {(news||home)&&field('summary',home?'Подзаголовок':'Анонс','area')}
-            {field('body',leader?'Должность и организация':home?'О движении':contacts?'Контакты для подвала':'Текст','area',!contacts)}
+            {field('body',club?'Краткое описание для карточки и страницы':leader?'Должность и организация':home?'О движении':contacts?'Контакты для подвала':'Текст','area',!contacts)}
+            {club&&<>
+              {field('details','О клубе','area',false)}
+              {field('goals','Цели и задачи · по одной на строку','area',false)}
+              {field('url','Ссылка для вступления · HTTPS, по умолчанию контакты отделения','url',false)}
+              <label>Координатор<select value={d.leader||''} onChange={e=>update({leader:e.target.value})}>
+                <option value="">Указать вручную или оставить пустым</option>
+                {options('team').map(p=><option key={p.slug} value={p.slug}>{p.title}</option>)}
+              </select></label>
+              {profile?<p>Портрет и должность берутся из раздела «Руководство».</p>:<>
+                {field('coordinator','Имя координатора или «Вакансия координатора»','text',false)}
+                {field('position','Должность координатора','text',false)}
+                <details><summary>Портрет из медиатеки {d.portrait?'· выбран':''}</summary>
+                  <div className="choices">{library.map((id,i)=><button key={id} aria-pressed={d.portrait===id} className={d.portrait===id?'selected':''} onClick={()=>update({portrait:d.portrait===id?'':id})}><img src={source(id)} alt={'Портрет '+(i+1)}/></button>)}</div>
+                </details>
+              </>}
+              <details><summary>Фотогалерея · {selected.length} из 12</summary>
+                <p>Выберите фото из медиатеки в порядке показа. Повторное нажатие убирает снимок.</p>
+                <div className="choices">{library.map((id,i)=>{
+                  const index=selected.indexOf(id)
+                  return <button key={id} aria-pressed={index>=0} disabled={index<0&&selected.length>=12} className={index>=0?'selected':''}
+                    onClick={()=>update({gallery:(index<0?[...selected,id]:selected.filter(v=>v!==id)).join(',')})}>
+                    <img alt={'Фото '+(i+1)} src={source(id)}/>{index>=0&&index+1}
+                  </button>
+                })}</div>
+              </details>
+            </>}
             {contacts&&<>{field('regional','Региональное отделение','url')}{field('federal','Федеральный сайт','url')}</>}
             {['events','documents','team','districts'].includes(edit.group)&&field('url','Ссылка HTTPS','url',false)}
             {(news||home||['team','districts','documents','directions'].includes(edit.group))&&<div>
@@ -363,7 +406,7 @@ export default function Dashboard({published:original,photos,initial}:{published
             <p>Ваш текст остался в форме. Проверьте отличия перед публикацией.</p>
             {Object.keys({...currentRow.data,...edit.data}).map(name=>{
               const field=name as keyof Entry
-              const labels:Record<string,string>={category:'Категория',coordinator:'Координатор',order:'Порядок показа',title:'Название',body:'Текст',summary:'Анонс',date:'Дата',time:'Время',cover:'Обложка',venue:'Место',url:'Ссылка',regional:'Региональная ссылка',federal:'Федеральная ссылка'}
+              const labels:Record<string,string>={details:'О клубе',goals:'Цели и задачи',leader:'Профиль',portrait:'Портрет',position:'Должность',gallery:'Галерея',club:'Клуб',category:'Категория',coordinator:'Координатор',order:'Порядок показа',title:'Название',body:'Текст',summary:'Анонс',date:'Дата',time:'Время',cover:'Обложка',venue:'Место',url:'Ссылка',regional:'Региональная ссылка',federal:'Федеральная ссылка'}
               return currentRow.data[field]!==edit.data[field]&&<div key={name}>
                 <strong>{labels[name]||name}</strong>
                 <p>В редакции — {currentRow.data[field]||'пусто'}</p><p>У вас — {edit.data[field]||'пусто'}</p>
