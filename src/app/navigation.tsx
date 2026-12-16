@@ -21,7 +21,7 @@ export function Navigation({items,topics}:{items:{title:string;url:string;text:s
   return <div ref={root} onKeyDown={e=>{if(e.key==='Escape')close()}}>
     <button id="burger" aria-expanded={open} aria-controls="menu" aria-label="Меню" onClick={()=>open?close():setOpen(true)}>{open?<X/>:<Menu/>}</button>
     <nav id="menu" className={open?'open':''} onClick={e=>{if((e.target as Element).closest('a'))close()}}>
-      <Link href="/#about">О проекте</Link>
+      <Link href="/about/">О проекте</Link>
       <Link href="/#leaders">Руководство</Link>
       <div className="fold">
         <button aria-expanded={expanded} aria-controls="menu-topics" onClick={()=>setExpanded(!expanded)}>Направления <ChevronDown/></button>

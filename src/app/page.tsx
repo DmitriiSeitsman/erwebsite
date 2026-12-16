@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import {ArrowRight,MapPin,HeartHandshake,MessagesSquare,Baby,HeartPulse,Activity,GraduationCap,Handshake,UsersRound,Landmark,BriefcaseBusiness,ChevronRight} from 'lucide-react'
+import {ArrowRight,MapPin} from 'lucide-react'
 import {getNews} from '../news'
 import {Cards,imageUrl} from './cards'
 import {Skyline} from './skyline'
@@ -7,9 +7,7 @@ import {Ribbon} from './art'
 import {getRecords,settings} from '../records'
 import {Agenda} from './agenda'
 import {Leadership} from './leadership'
-import {Detail} from './detail'
-
-const icons=[HeartHandshake,MessagesSquare,Baby,HeartPulse,Activity,GraduationCap,Handshake,UsersRound,Landmark,BriefcaseBusiness]
+import {Clubs} from './clubs'
 
 export default function Home(){
   const home=settings('home'),contacts=settings('contacts')
@@ -27,22 +25,14 @@ export default function Home(){
       <Skyline/><Ribbon/>
     </section>
     <Leadership people={getRecords('team')}/>
-    <section className="tint block" id="directions"><div className="wrap">
-      <h2>Направления работы</h2>
-      <div className="tiles">{getRecords('directions').map((item,i)=>{
-        const Icon=icons[i%icons.length]
-        return <Detail key={item.slug} item={item} id={'direction-'+item.slug} className="tile">
-          <Icon/><strong>{item.title}</strong><ChevronRight/>
-        </Detail>
-      })}</div>
-    </div></section>
+    <Clubs/>
     <section className="wrap block" id="news">
       <div className="row heading"><h2>Новости</h2><Link href="/news/">Все новости <ArrowRight size={18}/></Link></div>
       <Cards items={getNews().slice(0,3)}/>
     </section>
     <div className="tint block"><div className="wrap split">
       <section id="events"><h2>События</h2><Agenda items={getRecords('events')}/></section>
-      <section className="about" id="about"><h2>О проекте</h2><p>{home.body}</p></section>
+      <section className="about" id="about"><h2>О проекте</h2><p>{home.body}</p><Link className="resource" href="/about/">Подробнее о проекте →</Link></section>
     </div></div>
     {groups.map(([group,label])=>{
       const list=getRecords(group)

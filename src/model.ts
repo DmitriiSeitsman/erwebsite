@@ -5,7 +5,7 @@ export const sections = {
 export type Group = keyof typeof sections
 export type Entry = {
   title:string; slug:string; order?:string; body?:string; date?:string; time?:string;
-  venue?:string; cover?:string; summary?:string; url?:string; regional?:string; federal?:string
+  category?:string; coordinator?:string; venue?:string; cover?:string; summary?:string; url?:string; regional?:string; federal?:string
 }
 export type Row = {group:Group; data:Entry}
 export const keyFor = (r:Row)=>r.group+'/'+r.data.slug

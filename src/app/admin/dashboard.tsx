@@ -342,6 +342,7 @@ export default function Dashboard({published:original,photos,initial}:{published
           <div className="fields">
             {field('title',leader?'Фамилия, имя и отчество':contacts?'Регион':home?'Название на баннере':'Название',home?'area':'text')}
             {!home&&!contacts&&field('slug','Адрес · латиница, цифры и дефисы')}
+            {edit.group==='directions'&&<>{field('category','Категория','text',false)}{field('coordinator','Координатор или отметка о вакансии','text',false)}</>}
             {leader&&<>{field('summary','Роль в движении')}{field('order','Порядок показа (1–999)','number',false)}</>}
             {(news||event)&&field('date','Дата','date',event)}
             {event&&<>{field('time','Время · Москва','time')}{field('venue','Место встречи')}</>}
@@ -349,7 +350,7 @@ export default function Dashboard({published:original,photos,initial}:{published
             {field('body',leader?'Должность и организация':home?'О движении':contacts?'Контакты для подвала':'Текст','area',!contacts)}
             {contacts&&<>{field('regional','Региональное отделение','url')}{field('federal','Федеральный сайт','url')}</>}
             {['events','documents','team','districts'].includes(edit.group)&&field('url','Ссылка HTTPS','url',false)}
-            {(news||home||['team','districts','documents'].includes(edit.group))&&<div>
+            {(news||home||['team','districts','documents','directions'].includes(edit.group))&&<div>
               <b>{leader?'Портрет':'Обложка'}</b>
               <div className="choices">{media.filter(id=>!leader||id.startsWith('media-')).map(id=><button className={d.cover===id?'selected':''} key={id} onClick={()=>update({cover:id},'')}><img alt={names[id]||id} src={source(id)}/></button>)}</div>
               {edit.photo&&<img className="uploaded" src={edit.photo} alt="Загруженное фото"/>}
@@ -362,7 +363,7 @@ export default function Dashboard({published:original,photos,initial}:{published
             <p>Ваш текст остался в форме. Проверьте отличия перед публикацией.</p>
             {Object.keys({...currentRow.data,...edit.data}).map(name=>{
               const field=name as keyof Entry
-              const labels:Record<string,string>={order:'Порядок показа',title:'Название',body:'Текст',summary:'Анонс',date:'Дата',time:'Время',cover:'Обложка',venue:'Место',url:'Ссылка',regional:'Региональная ссылка',federal:'Федеральная ссылка'}
+              const labels:Record<string,string>={category:'Категория',coordinator:'Координатор',order:'Порядок показа',title:'Название',body:'Текст',summary:'Анонс',date:'Дата',time:'Время',cover:'Обложка',venue:'Место',url:'Ссылка',regional:'Региональная ссылка',federal:'Федеральная ссылка'}
               return currentRow.data[field]!==edit.data[field]&&<div key={name}>
                 <strong>{labels[name]||name}</strong>
                 <p>В редакции — {currentRow.data[field]||'пусто'}</p><p>У вас — {edit.data[field]||'пусто'}</p>
