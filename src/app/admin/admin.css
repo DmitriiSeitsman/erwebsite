@@ -138,3 +138,7 @@
 .desk .publication a{font-weight:700;text-decoration:underline}
 .desk .publication.done{background:#e2f8ee;color:#10563a}
 .desk .publication.problem{background:#fff1ec;color:#912e1d}
+.desk .revisions{background:#fff8e9;overflow-wrap:anywhere;margin:16px 0}
+.desk .revisions p{white-space:pre-wrap}
+.desk .revisions button{color:#0645bb;background:white;border:1px solid #b1cafb;margin:8px 0;max-width:100%}
+.desk .buttons button:disabled{cursor:not-allowed}

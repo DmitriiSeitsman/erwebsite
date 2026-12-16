@@ -4,7 +4,7 @@ import {validate,keyFor} from '../src/model.ts'
 
 const workflow=repo+'/actions/workflows/pages.yml'
 const fail=message=>{throw new Failure(409,message)}
-const changed=()=>fail('Ветки изменились. Обновите редактор и сверьте версии.')
+const changed=()=>fail('Во время проверки появились новые изменения. Откройте сохранённый черновик, проверьте текст и нажмите «Опубликовать» ещё раз.')
 const ref=async(api,name)=>(await api(repo+'/git/ref/heads/'+name)).object.sha
 const advance=(api,sha)=>api(repo+'/git/refs/heads/editorial','PATCH',{sha,force:false})
 
@@ -26,9 +26,34 @@ function checkScope(base,next,save,final){
       if(path===target){material=true;continue}
       if(!a&&cover?.startsWith('media-')&&path==='public/images/'+cover+'.webp')continue
     }
-    fail('В editorial есть другие изменения. Сначала завершите их проверку в GitHub.')
+    const pending=path.match(/^content\/([a-z]+\/[a-z0-9-]+)\.json$/)
+    if(pending&&path!==target)fail('В редакции ждёт другой материал ('+pending[1]+'). Сначала откройте и опубликуйте его либо передайте оба материала на ручную проверку.')
+    fail('В редакции есть дополнительные файлы. Откройте «Сравнить ветки» и проверьте состав изменений перед ручным слиянием.')
   }
   if(final&&!material)fail('Материал уже совпадает с main.')
+}
+// Preserve both histories. Replay only the reviewed file(s) on the current
+// main tree and refuse any overlapping edit, deletion or unrelated file.
+const equalFile=(a,b)=>a?.sha===b?.sha&&a?.mode===b?.mode&&a?.type===b?.type
+async function reconcile(api,save,head,main,base,ancestor){
+  if(!ancestor)changed()
+  const [before,pending]=await Promise.all([snapshot(api,ancestor),snapshot(api,head)])
+  checkScope(before,pending,save,false)
+  const changes=[]
+  for(const [path,file] of pending){
+    if(equalFile(file,before.get(path))||equalFile(file,base.get(path)))continue
+    if(!equalFile(before.get(path),base.get(path)))
+      fail('Один файл изменён и на сайте, и в редакции. Откройте «Сравнить ветки» и согласуйте версии в GitHub. Черновик сохранён.')
+    const {mode,type,sha}=file
+    changes.push({path,mode,type,sha})
+  }
+  const git=(path,body)=>api(repo+'/git/'+path,body?'POST':'GET',body)
+  const {tree}=await git('commits/'+main)
+  const next=changes.length?await git('trees',{base_tree:tree.sha,tree:changes}):tree
+  const commit=await git('commits',{tree:next.sha,parents:[head,main],message:'Sync editorial with main before publishing '+keyFor(save)})
+  if(await ref(api,'main')!==main||await ref(api,'editorial')!==head)changed()
+  await advance(api,commit.sha)
+  return commit.sha
 }
 async function waitRun(api,event,branch,sha,pause){
   const path=workflow+'/runs?event='+event+'&branch='+branch+'&head_sha='+sha
@@ -54,17 +79,20 @@ export async function publish(api,save,job,pause=sleep){
   const main=await ref(api,'main')
   let head=await ref(api,'editorial')
   const base=await snapshot(api,main)
+  const marker='ERwebsite · '+keyFor(save)
+  if(open.length&&(open.length!==1||open[0].title!==marker||open[0].head.sha!==head))
+    fail('У редакции уже есть открытый запрос. Завершите проверку в GitHub.')
   if(head!==main){
-    const {status}=await api(repo+'/compare/'+main+'...'+head)
+    const {status,merge_base_commit}=await api(repo+'/compare/'+main+'...'+head)
     if(status==='behind'){
       await advance(api,main)
       head=main
     }else if(status==='ahead')checkScope(base,await snapshot(api,head),save,false)
-    else changed()
+    else if(status==='diverged'){
+      job.message='Синхронизируем редакцию с обновлениями сайта…'
+      head=await reconcile(api,save,head,main,base,merge_base_commit?.sha)
+    }else changed()
   }
-  const marker='ERwebsite · '+keyFor(save)
-  if(open.length&&(open.length!==1||open[0].title!==marker||open[0].head.sha!==head))
-    fail('У editorial уже есть открытый запрос. Завершите проверку в GitHub.')
   job.message='Сохраняем материал в редакции…'
   const {sha}=await editorial(api,save,head)
   checkScope(base,await snapshot(api,sha),save,true)

@@ -271,6 +271,9 @@ export default function Dashboard({published:original,photos,initial}:{published
     const state=find(r,drafts)?'draft':find(r,queue)?'pending':'live'
     return <span className={'state '+state}>{state==='draft'?'Черновик':state==='pending'?'На проверке':'Опубликовано'}</span>
   }
+  const currentRow=edit&&(find(edit,queue)||find(edit,published))
+  const outdated=edit&&currentRow&&!same(edit.base,currentRow.data)&&!same(edit.data,currentRow.data)
+  const pendingOther=edit&&queue.find(r=>keyFor(r)!==keyFor(edit))
   const d=edit?.data
   const home=edit?.group==='settings'&&d?.slug==='home'
   const contacts=edit?.group==='settings'&&!home
@@ -301,6 +304,7 @@ export default function Dashboard({published:original,photos,initial}:{published
       <div className="canvas">
         {job&&<div role="status" className={'publication '+(job.active?'pending':job.success?'done':'problem')}>
           <div><strong>{job.message}</strong><small>{job.key}</small></div>
+          {!job.active&&!job.success&&<a href={repo+'/compare/main...editorial'} target="_blank" rel="noopener">Сравнить ветки</a>}
           {job.pr&&<a href={repo+'/pull/'+job.pr} target="_blank" rel="noopener">PR #{job.pr}</a>}
           {job.success?<a href={site} target="_blank" rel="noopener">Открыть сайт</a>:
             job.pr&&<a href={repo+'/actions'} target="_blank" rel="noopener">Сборки</a>}
@@ -335,8 +339,26 @@ export default function Dashboard({published:original,photos,initial}:{published
               {d.cover&&<button onClick={()=>update({cover:''},'')}>Убрать обложку</button>}
             </div>}
           </div>}
+          {outdated&&currentRow&&<div className="box revisions" role="alert">
+            <h2>В редакции уже есть другая версия</h2>
+            <p>Ваш текст остался в форме. Проверьте отличия перед публикацией.</p>
+            {Object.keys({...currentRow.data,...edit.data}).map(name=>{
+              const field=name as keyof Entry
+              const labels:Record<string,string>={title:'Название',body:'Текст',summary:'Анонс',date:'Дата',time:'Время',cover:'Обложка',venue:'Место',url:'Ссылка',regional:'Региональная ссылка',federal:'Федеральная ссылка'}
+              return currentRow.data[field]!==edit.data[field]&&<div key={name}>
+                <strong>{labels[name]||name}</strong>
+                <p>В редакции — {currentRow.data[field]||'пусто'}</p><p>У вас — {edit.data[field]||'пусто'}</p>
+              </div>
+            })}
+            <button onClick={()=>{setEdit({...edit,base:currentRow.data});setDirty(true);setNotice('Проверьте итоговый текст и нажмите «Опубликовать».')}}>Продолжить с моим текстом</button>
+            <button onClick={()=>{if(confirm('Заменить содержимое формы версией из редакции?')){setEdit({...currentRow,base:currentRow.data});setDirty(true)}}}>Загрузить версию редакции</button>
+          </div>}
+          {user&&pendingOther&&<div className="box revisions">
+            <p>В редакции ждёт публикации «{pendingOther.data.title}». Сначала завершите её, чтобы изменения не вышли вместе.</p>
+            <button onClick={()=>{if(!dirty||saveDraft())openRow(pendingOther)}}>Открыть ожидающий материал</button>
+          </div>}
           <div className="buttons">
-            {user&&<button disabled={busy} className="primary" onClick={publish}><Send/>{sending||job?.active?'Публикуем…':'Опубликовать'}</button>}
+            {user&&<button disabled={busy||!!outdated||!!pendingOther} className="primary" onClick={publish}><Send/>{sending||job?.active?'Публикуем…':'Опубликовать'}</button>}
             <button disabled={busy} className={user?'':'primary'} onClick={saveDraft}><Save/>Сохранить черновик</button>
             <button disabled={busy} onClick={()=>{const error=validate(edit);setNotice(error);setTransfer(!error)}}><GitPullRequest/>В редакцию</button>
             {find(edit,drafts)&&<button aria-label="Удалить черновик" onClick={()=>{if(confirm('Удалить локальный черновик?')&&persist(drafts.filter(r=>keyFor(r)!==keyFor(edit)))){setEdit(null);setDirty(false);setTab('drafts');setNotice('')}}}><Trash2/>Удалить черновик</button>}

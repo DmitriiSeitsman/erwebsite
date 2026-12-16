@@ -5,7 +5,7 @@ export class Failure extends Error {
   constructor(status,message){super(message);this.status=status}
 }
 export const denied=()=>new Failure(403,'Нужны права записи в erwebsite и установленное приложение GitHub.')
-const conflict=()=>new Failure(409,'Ветка editorial изменилась. Сохраните черновик и сверьте версии.')
+const conflict=()=>new Failure(409,'Версия в редакции обновилась. Откройте черновик и сравните текст с текущей версией.')
 const encode=text=>btoa(Array.from(new TextEncoder().encode(text),n=>String.fromCharCode(n)).join(''))
 export function github(token){
   return async(path,method='GET',body)=>{
@@ -15,7 +15,12 @@ export function github(token){
     })
     if(res.status===401)throw new Failure(401,'Сессия истекла. Войдите снова.')
     if([403,404].includes(res.status))throw denied()
-    if([409,422].includes(res.status))throw conflict()
+    if([405,409,422].includes(res.status)){
+      if(path.endsWith('/pulls'))throw new Failure(409,'GitHub не создал запрос на публикацию. Проверьте открытые запросы и изменения в редакции.')
+      if(path.endsWith('/merge'))throw new Failure(409,'GitHub отклонил слияние. Откройте PR и проверьте обязательные проверки.')
+      if(path.includes('/git/refs/'))throw conflict()
+      throw new Failure(409,'GitHub отклонил операцию ('+res.status+'). Проверьте изменения через «Сравнить ветки».')
+    }
     if(!res.ok)throw new Failure(502,'GitHub временно недоступен.')
     return res.json()
   }
