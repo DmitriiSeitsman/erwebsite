@@ -1,6 +1,7 @@
 'use client'
 import {ChevronLeft,ChevronRight} from 'lucide-react'
 import {dateLabel,moscowDate,type Entry} from '../model'
+import {calendarDay} from '../workdays'
 import './calendar.css'
 
 const monthName=(month:string)=>new Date(month+'-01').toLocaleDateString('ru-RU',{year:'numeric',month:'long',timeZone:'UTC'}).replace(/ г\.$/,'')
@@ -42,8 +43,9 @@ export function Calendar({items,period,select,now}:Props){
       {Array.from({length:days},(_,i)=>{
         const date=month+'-'+String(i+1).padStart(2,'0')
         const count=counts.get(date)||0
-        return <button key={date} aria-pressed={period===date} aria-current={date===today?'date':undefined}
-          aria-label={dateLabel(date)+', событий '+count} onClick={()=>select(period===date?month:date)}>
+        const day=calendarDay(date)
+        return <button key={date} data-off={day.off||undefined} title={day.label} aria-pressed={period===date} aria-current={date===today?'date':undefined}
+          aria-label={dateLabel(date)+', '+day.label+', событий '+count} onClick={()=>select(period===date?month:date)}>
           {i+1}{count>0&&<Dots count={count}/>}
         </button>
       })}

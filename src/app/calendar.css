@@ -17,10 +17,12 @@
 .month-picker button:hover{background:#e5efff;color:var(--blue)}
 .month-picker button[aria-pressed=true]{background:var(--blue);color:white}
 .month-grid button[aria-pressed=true] span{color:white}
+.month-grid button[data-off]{color:#c32345}
+.month-grid button[data-off][aria-pressed=true]{background:#ffe5eb;color:#ad1235;box-shadow:inset 0 0 0 2px currentColor}
+.month-grid button[data-off][aria-pressed=true] .event-dots{color:inherit}
 .month-actions{border-top:1px solid #e2eafa;padding-top:12px}
 .month-actions button{color:var(--blue);font-size:14px;padding:0 12px}
 .schedule-title{margin:0 0 12px}
-#events+.about{margin-top:42px}
 #events .event{padding:16px 10px;border-radius:12px}
 #events .event strong{min-width:0}
 #events .event strong small{display:block;margin-top:4px;font-weight:500}
