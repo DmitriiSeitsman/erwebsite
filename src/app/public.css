@@ -36,7 +36,7 @@ h1,h2,h3{letter-spacing:-.046em;line-height:1.1;font-weight:800}h1{font-size:cla
 .card .arr{position:absolute;top:18px;right:16px}
 .card:hover .arr,.event:hover .arr{background:var(--blue);color:white}
 h3{font-size:clamp(23px,2vw,32px);margin-top:13px;letter-spacing:-.035em}h3 span{font-size:.77em;font-weight:700;letter-spacing:-.02em}
-.card p,dialog p,.about p{margin-top:14px;font-size:16px;line-height:1.55;color:#506480}
+.card p,dialog p{margin-top:14px;font-size:16px;line-height:1.55;color:#506480}
 .tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
 .tile{flex-direction:row;gap:16px;padding:20px 24px;border-radius:16px;font-size:18px;letter-spacing:-.025em}
 .tile svg:first-child{width:30px;height:30px;color:var(--blue)}
@@ -49,7 +49,7 @@ h3{font-size:clamp(23px,2vw,32px);margin-top:13px;letter-spacing:-.035em}h3 span
 .event b{font-size:34px;color:var(--blue)}
 .event small{font-size:13px;color:#516584;flex:none}
 .event .arr{margin-left:auto}
-.about p{font-size:18px}footer{background:#0b2249;color:white}footer .block{padding:45px 0}
+footer{background:#0b2249;color:white}footer .block{padding:45px 0}
 .links{gap:24px;flex-wrap:wrap}
 .links a{display:flex;gap:6px;align-items:center}
 .links a:hover{color:#b4d7ff}footer p{font-size:13px;color:#aec4e4;margin-top:32px}
@@ -85,7 +85,7 @@ dialog{border:none;border-radius:22px;padding:34px;width:min(92%,480px);color:in
 .card img{aspect-ratio:1.25}
 .card>div{padding:18px 20px 22px}
 .person small{font-size:13px;padding-right:25px}h2{font-size:28px;gap:12px;margin-bottom:21px}h2:before{width:30px;height:3px}h3{font-size:26px}
-.card p,.about p{font-size:15px}
+.card p{font-size:15px}
 .tile{font-size:16px;padding:16px 14px;gap:10px}
 .tiles{gap:9px}
 .tile svg:first-child{width:25px;height:25px}
@@ -150,7 +150,7 @@ dialog{border:none;border-radius:22px;padding:34px;width:min(92%,480px);color:in
 .pager{padding:7px}
 .mast .skyline{max-height:68%}}
 @media(prefers-reduced-motion:reduce){#profile[open]{animation:none}}
-.hero h1,.hero p,.about p,dialog p,.inner p{white-space:pre-line}
+.hero h1,.hero p,dialog p,.inner p{white-space:pre-line}
 .hero h1,.hero p{max-width:52%;overflow-wrap:anywhere}
 .card,.tile,.grid>*,dialog,.event{min-width:0;overflow-wrap:anywhere}
 .person h3 span{display:block;margin-top:5px}

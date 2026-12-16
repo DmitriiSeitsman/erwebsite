@@ -56,7 +56,6 @@ export default function Home(){
     </section>
     <div className="tint block"><div className="wrap">
       <section id="events"><h2>События</h2><Agenda calendar items={getRecords('events')}/></section>
-      <section className="about" id="about"><h2>О проекте</h2><p>{home.body}</p><Link className="resource" href="/about/">Подробнее о проекте →</Link></section>
     </div></div>
     {groups.map(([group,label])=>{
       const list=getRecords(group)

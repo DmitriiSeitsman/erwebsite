@@ -72,3 +72,18 @@ test('Clubs can start with a short description and accept only valid published r
     assert.ok(checkReferences({...material,club:'missing'},has))
   }
 })
+
+import {calendarDay} from '../src/workdays.ts'
+test('Russian five-day week: holidays, transfers and working Saturday',()=>{
+  for(const year of [2026,2027]){
+    const dates=Array.from({length:365},(_,i)=>new Date(Date.UTC(year,0,1+i)).toISOString().slice(0,10))
+    assert.equal(dates.filter(date=>calendarDay(date).off).length,118)
+  }
+  for(const date of ['2026-01-09','2026-03-09','2026-05-11','2026-12-31','2027-02-22','2027-05-03','2027-05-10','2027-06-14','2027-11-05','2027-12-31']){
+    assert.equal(calendarDay(date).off,true,date)
+  }
+  assert.equal(calendarDay('2027-02-20').off,false)
+  assert.equal(calendarDay('2027-02-21').off,true)
+  assert.equal(calendarDay('2027-02-23').off,true)
+  assert.equal(calendarDay('2027-02-24').off,false)
+})
