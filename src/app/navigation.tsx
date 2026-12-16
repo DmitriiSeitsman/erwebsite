@@ -1,32 +1,46 @@
 'use client'
 import Link from 'next/link'
-import { Menu, Search, X } from 'lucide-react'
-import { useRef, useState } from 'react'
+import {Menu,X,ChevronDown,Search} from 'lucide-react'
+import {useRef,useState,useEffect} from 'react'
+import type {Entry} from '../model'
 
-const links = [
-  ['О проекте','/#about'], ['Направления','/#directions'], ['Новости','/news/'],
-  ['События','/#events'], ['Контакты','/#contacts']
-]
-export function Navigation({items}:{items:{title:string;url:string;text:string}[]}) {
+export function Navigation({items,topics}:{items:{title:string;url:string;text:string}[];topics:Pick<Entry,'title'|'slug'>[]}){
   const [open,setOpen]=useState(false)
+  const [expanded,setExpanded]=useState(false)
   const [query,setQuery]=useState('')
+  const root=useRef<HTMLDivElement>(null)
   const dialog=useRef<HTMLDialogElement>(null)
-  const q=query.toLowerCase().trim()
-  const results=items.filter(i=>(i.title+' '+i.text).toLowerCase().includes(q))
-  function close(){ setOpen(false); dialog.current?.close(); setQuery('') }
-  return <div className="controls" onKeyDown={e=>{if(e.key==='Escape')close()}}>
-    <nav id="menu" className={open?'visible':''}>
-      {links.map(([name,url])=><Link key={url} onClick={close} href={url}>{name}</Link>)}
-    </nav>
-    <button className="icon" aria-label="Поиск по новостям" onClick={()=>{setOpen(false);dialog.current?.showModal();dialog.current?.querySelector("input")?.focus()}}><Search/></button>
-    <button className="icon toggle" aria-expanded={open} aria-controls="menu" aria-label="Меню" onClick={()=>setOpen(!open)}>{open?<X/>:<Menu/>}</button>
-    <dialog aria-label="Поиск по новостям" ref={dialog} onClick={e=>{if(e.target===dialog.current)close()}}>
-      <div className="panel">
-        <div className="row"><h2>Поиск по новостям</h2><button className="icon" aria-label="Закрыть" onClick={close}><X/></button></div>
-        <input type="search" aria-label="Поисковый запрос" placeholder="Введите слово или фразу" value={query} onChange={e=>setQuery(e.target.value)}/>
-        {results.map(i=><Link href={i.url} onClick={close} key={i.url}>{i.title}</Link>)}
-        {!results.length && <p>Ничего не найдено</p>}
+  const results=items.filter(i=>(i.title+' '+i.text).toLowerCase().includes(query.toLowerCase().trim()))
+  function close(){setOpen(false);setExpanded(false)}
+  useEffect(()=>{
+    function outside(e:Event){if(!root.current?.contains(e.target as Node))close()}
+    document.addEventListener('pointerdown',outside)
+    document.addEventListener('focusin',outside)
+    return ()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('focusin',outside)}
+  },[])
+  return <div ref={root} onKeyDown={e=>{if(e.key==='Escape')close()}}>
+    <button id="burger" aria-expanded={open} aria-controls="menu" aria-label="Меню" onClick={()=>open?close():setOpen(true)}>{open?<X/>:<Menu/>}</button>
+    <nav id="menu" className={open?'open':''} onClick={e=>{if((e.target as Element).closest('a'))close()}}>
+      <Link href="/#about">О проекте</Link>
+      <Link href="/#leaders">Руководство</Link>
+      <div className="fold">
+        <button aria-expanded={expanded} aria-controls="menu-topics" onClick={()=>setExpanded(!expanded)}>Направления <ChevronDown/></button>
+        <div className="drop" id="menu-topics" hidden={!expanded}>
+          <Link href="/#directions">Все направления</Link>
+          {topics.map(t=><Link key={t.slug} href={'/#direction-'+t.slug}>{t.title}</Link>)}
+        </div>
       </div>
+      <Link href="/#news">Новости</Link>
+      <Link href="/#events">События</Link>
+      <Link href="/#contacts">Контакты</Link>
+      <button aria-label="Поиск по новостям" onClick={()=>{close();dialog.current?.showModal();dialog.current?.querySelector('input')?.focus()}}><Search/></button>
+    </nav>
+    <dialog aria-label="Поиск по новостям" ref={dialog} onClose={()=>setQuery('')}>
+      <button className="close" aria-label="Закрыть" onClick={()=>dialog.current?.close()}><X/></button>
+      <h3>Поиск по новостям</h3>
+      <input type="search" aria-label="Поисковый запрос" placeholder="Введите слово или фразу" value={query} onChange={e=>setQuery(e.target.value)}/>
+      {results.map(i=><Link className="result" key={i.url} href={i.url} onClick={()=>dialog.current?.close()}>{i.title}</Link>)}
+      {!results.length&&<p>Ничего не найдено</p>}
     </dialog>
   </div>
 }

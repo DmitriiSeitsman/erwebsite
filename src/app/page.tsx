@@ -1,50 +1,58 @@
 import Link from 'next/link'
-import { ArrowRight,ArrowUpRight,MapPin,Users,HeartPulse,GraduationCap,Handshake,Leaf,Landmark } from 'lucide-react'
+import {ArrowRight,MapPin,HeartHandshake,MessagesSquare,Baby,HeartPulse,Activity,GraduationCap,Handshake,UsersRound,Landmark,BriefcaseBusiness,ChevronRight} from 'lucide-react'
 import {getNews} from '../news'
 import {Cards,imageUrl} from './cards'
 import {Skyline} from './skyline'
 import {Ribbon} from './art'
+import {getRecords,settings} from '../records'
+import {Agenda} from './agenda'
+import {Leadership} from './leadership'
+import {Detail} from './detail'
 
-import { getRecords, settings } from '../records'
-import { Agenda } from './agenda'
-const icons = [Users,HeartPulse,GraduationCap,Handshake,Leaf,Landmark]
+const icons=[HeartHandshake,MessagesSquare,Baby,HeartPulse,Activity,GraduationCap,Handshake,UsersRound,Landmark,BriefcaseBusiness]
 
 export default function Home(){
-  const home=settings('home')
-  const directions=getRecords('directions')
-  const groups = [['team','Команда'],['districts','Районы'],['documents','Документы']] as const
+  const home=settings('home'),contacts=settings('contacts')
+  const [title,...subtitle]=home.title.split('\n')
+  const groups=[['districts','Районы'],['documents','Документы']] as const
   return <>
     <section className="hero">
       <div className="wrap intro">
-        <div className="location"><MapPin size={20} fill="#1769ee" stroke="white"/> {settings('contacts').title}</div>
-        <h1>{home.title}</h1>
+        <div className="loc"><MapPin/>{contacts.title}</div>
+        <h1>{title}{subtitle.length>0&&<><br/><span>{subtitle.join('\n')}</span></>}</h1>
         <p>{home.summary}</p>
-        <div className="actions"><a href="#about">О движении <ArrowUpRight size={20}/></a><a href="#events">Календарь событий</a></div>
+        <a className="cta" href={contacts.regional}>Вступить в движение <ArrowRight/></a>
       </div>
-      <div className="scene"><img fetchPriority="high" src={imageUrl(home.cover || 'neva')} alt=""/><Skyline/><Ribbon/></div>
+      <img className="scene" fetchPriority="high" src={imageUrl(home.cover||'neva')} alt=""/>
+      <Skyline/><Ribbon/>
     </section>
-    <section className="wrap section" id="news">
-      <div className="row heading"><h2>Новости</h2><Link href="/news/">Все новости <ArrowRight size={20}/></Link></div>
+    <Leadership people={getRecords('team')}/>
+    <section className="tint block" id="directions"><div className="wrap">
+      <h2>Направления работы</h2>
+      <div className="tiles">{getRecords('directions').map((item,i)=>{
+        const Icon=icons[i%icons.length]
+        return <Detail key={item.slug} item={item} id={'direction-'+item.slug} className="tile">
+          <Icon/><strong>{item.title}</strong><ChevronRight/>
+        </Detail>
+      })}</div>
+    </div></section>
+    <section className="wrap block" id="news">
+      <div className="row heading"><h2>Новости</h2><Link href="/news/">Все новости <ArrowRight size={18}/></Link></div>
       <Cards items={getNews().slice(0,3)}/>
     </section>
-    <section className="tint" id="directions"><div className="wrap section">
-      <h2>Направления работы</h2>
-      <div className="tiles">{directions.map(({slug,title,body},i)=>{const Icon=icons[i%icons.length]; return (
-        <details key={slug} name="directions"><summary><Icon size={42} strokeWidth={1.45}/>{title}</summary><p>{body}</p></details>)})}</div>
-    </div></section>
-    <div className="wrap section columns">
-      <section id="about"><h2>О движении</h2><p>{home.body}</p></section>
-      <section id="events"><h2>Календарь событий</h2><Agenda items={getRecords('events')}/></section>
-    </div>
+    <div className="tint block"><div className="wrap split">
+      <section id="events"><h2>События</h2><Agenda items={getRecords('events')}/></section>
+      <section className="about" id="about"><h2>О проекте</h2><p>{home.body}</p></section>
+    </div></div>
     {groups.map(([group,label])=>{
       const list=getRecords(group)
-      return list.length ? <section key={group} className="wrap section" id={group}>
-        <h2>{label}</h2><div className="cards">{list.map(n=><article key={n.slug}>
-          {n.cover && <img className="cover" src={imageUrl(n.cover)} alt=""/>}
+      return list.length?<section className="wrap block" key={group} id={group}>
+        <h2>{label}</h2><div className="grid">{list.map(n=><article key={n.slug}>
+          {n.cover&&<img className="cover" src={imageUrl(n.cover)} alt=""/>}
           <h3>{n.title}</h3><p>{n.body}</p>
-          {n.url && <a className="resource" href={n.url}>Открыть ↗</a>}
+          {n.url&&<a className="resource" href={n.url}>Открыть ↗</a>}
         </article>)}</div>
-      </section> : null
+      </section>:null
     })}
   </>
 }
