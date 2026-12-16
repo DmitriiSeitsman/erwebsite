@@ -44,7 +44,7 @@ export default async function Club({params}:Props){
       </div>
       <img src={imageUrl(club.cover||'petersburg')} alt="" fetchPriority="high"/>
     </section>
-    {contact&&<aside className="club-contact">
+    {contact&&<aside className="club-contact card-lift">
       {!vacancy&&portrait&&<img src={imageUrl(portrait)} alt=""/>}
       <div><small>{vacancy?contact:'Координатор клуба'}</small>
         {!vacancy&&<><strong>{contact}</strong>{position&&<p>{position}</p>}</>}
@@ -56,7 +56,7 @@ export default async function Club({params}:Props){
     {!!events.length&&<section><h2>Мероприятия клуба</h2><Agenda items={events}/></section>}
     {!!news.length&&<section><h2>Новости клуба</h2><Cards items={news}/></section>}
     {!!photos.length&&<section><h2>Фотогалерея</h2><div className="club-photos">{photos.map((id,i)=>
-      <a key={id} href={imageUrl(id)} target="_blank" rel="noopener noreferrer">
+      <a className="card-lift" key={id} href={imageUrl(id)} target="_blank" rel="noopener noreferrer">
         <img loading="lazy" src={imageUrl(id)} alt={'Открыть фотографию '+(i+1)+' · '+club.title}/>
       </a>)}</div></section>}
     {next!==club&&<Link className="club-next" href={'/clubs/'+next.slug+'/'}><span>Следующий клуб</span>{next.title}<ArrowRight/></Link>}

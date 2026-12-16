@@ -27,8 +27,7 @@ h1,h2,h3{letter-spacing:-.046em;line-height:1.1;font-weight:800}h1{font-size:cla
 .block{padding:64px 0}
 .tint{background:var(--fog)}h2{font-size:clamp(32px,3vw,48px);display:flex;gap:17px;align-items:center;margin-bottom:32px}h2:before{content:'';height:4px;width:43px;border-radius:6px;background:var(--red)}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
-.card,.tile{border:1px solid #dae5f6;box-shadow:0 7px 25px #0e42780a;border-radius:22px;overflow:hidden;background:white;display:flex;flex-direction:column;transition:box-shadow .25s,transform .25s}
-.card:hover,.tile:hover{box-shadow:0 12px 30px #194d8920;transform:translateY(-3px)}
+.card,.tile{border:1px solid #dae5f6;box-shadow:0 7px 25px #0e42780a;border-radius:22px;overflow:hidden;background:white;display:flex;flex-direction:column}
 .card img{width:100%;aspect-ratio:1.25;object-fit:cover;object-position:center 6%}
 .person:nth-child(3) img{object-position:center 35%}
 .card>div{padding:23px 24px 27px;position:relative;width:100%}small{display:block;font-weight:750;color:var(--blue);font-size:14px}
@@ -96,8 +95,7 @@ dialog{border:none;border-radius:22px;padding:34px;width:min(92%,480px);color:in
 .event .arr{display:none}
 .links{align-items:flex-start;flex-direction:column;gap:16px}
 .story img{aspect-ratio:1.6}dialog{padding:24px}dialog img{width:calc(100% + 48px);margin:-24px -24px 20px}}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}
-.card,.tile{transition:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 .hero .skyline{position:absolute;left:0;bottom:0;width:min(46%,780px);height:auto;color:#2666c7;mask-image:linear-gradient(90deg,black 78%,transparent);pointer-events:none}
 @media(min-width:751px){.hero .intro{padding-bottom:clamp(94px,10.6vw,180px)}
 .hero .scene{object-position:85% center}}
@@ -243,8 +241,7 @@ dialog h3{margin-right:26px}
   .project-card>div{padding:20px}
 }
 
-.club-link{transition:border-color .2s,box-shadow .2s}
-.club-link:hover{border-color:#91b3da;box-shadow:0 10px 24px #143f7414;color:#52657b}
+.club-link:is(:hover,:focus-visible){border-color:#91b3da;color:#52657b}
 .club-link small{display:flex;align-items:center;justify-content:space-between;width:100%}
 .club-link svg{color:var(--blue)}
 .club-page{padding:30px 0 56px;overflow-wrap:anywhere}
@@ -265,6 +262,7 @@ dialog h3{margin-right:26px}
 .club-contact a{flex-shrink:0;margin-left:auto}
 .club-page li::marker{color:var(--blue)}
 .club-photos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:16px}
+.club-photos a{border-radius:18px}
 .club-photos img{display:block;width:100%;max-height:440px;aspect-ratio:3/2;object-fit:cover;border-radius:18px}
 .club-next{margin-top:40px;border-top:1px solid #dce5ef;padding-top:24px;width:100%;justify-content:flex-end}
 .club-next span{margin-right:auto;color:#506480}

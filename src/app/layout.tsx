@@ -5,6 +5,7 @@ import { Navigation } from './navigation'
 import { getNews } from '../news'
 import '@fontsource-variable/manrope'
 import './public.css'
+import './card-lift.css'
 export const metadata = { title: 'Женское движение «Единой России» · Санкт-Петербург', robots: { index: false, follow: false } }
 export default function Layout({ children }: { children: React.ReactNode }) {
   const contacts=settings('contacts')

@@ -22,7 +22,7 @@ export function Leadership({people}:{people:Entry[]}){
   return <section className="wrap block" id="leaders">
     <h2>Руководство</h2>
     <div className="grid">{people.map((p,i)=>
-      <button key={p.slug} className="card person" aria-haspopup="dialog" onClick={()=>{
+      <button key={p.slug} className="card person card-lift" aria-haspopup="dialog" onClick={()=>{
         setIndex(i)
         dialog.current?.showModal()
         dialog.current?.scrollTo(0,0)
