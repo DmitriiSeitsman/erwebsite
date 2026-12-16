@@ -32,7 +32,7 @@
 .desk .panorama{position:relative;align-items:flex-start;height:clamp(150px,15vw,225px);margin-bottom:10px;isolation:isolate}
 .desk .skyline{display:block;width:100%;height:100%;position:absolute;bottom:0;mask-image:none;color:#2365cf;z-index:-1}
 .desk .box{border:1px solid #d5e3f6;border-radius:18px;padding:22px 24px;background:white;box-shadow:0 5px 16px #2c69a208;min-width:0}
-.canvas>.box+.box,.stats+.box{margin-top:22px}
+.canvas>.box+.box,.canvas>.record-list+.box,.canvas>.box+.record-list,.stats+.record-list,.stats+.box{margin-top:22px}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
 .desk .stats button{font-size:16px;gap:18px;padding:19px 22px}
 .stats strong{display:block;font-size:33px;line-height:1.2;font-weight:800;letter-spacing:-.045em}
@@ -113,7 +113,7 @@
   .stats strong{font-size:24px}
   .stats svg.lucide{width:36px;height:36px;padding:7px;border-radius:9px}
   .desk .box{padding:15px 12px;border-radius:14px}
-  .canvas>.box+.box,.stats+.box{margin-top:14px}
+  .canvas>.box+.box,.canvas>.record-list+.box,.canvas>.box+.record-list,.stats+.record-list,.stats+.box{margin-top:14px}
   .desk .boxhead{flex-wrap:wrap;gap:5px}
   .boxhead button{font-size:13px}
   .desk button.record{display:grid;grid-template-columns:24% minmax(0,1fr) 17px;gap:6px 10px;font-size:14px}

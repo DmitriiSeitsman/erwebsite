@@ -44,7 +44,7 @@ h3{font-size:clamp(23px,2vw,32px);margin-top:13px;letter-spacing:-.035em}h3 span
 .tile:target{border-color:var(--blue)}
 .story img{aspect-ratio:1.65;object-position:center}
 .story h3{font-size:clamp(20px,1.6vw,27px);line-height:1.24}
-.split{display:grid;grid-template-columns:1.15fr 1fr;gap:7%}
+
 .event{width:100%;padding:16px 0;gap:20px;border-top:1px solid #d5e0ee}
 .event b{font-size:34px;color:var(--blue)}
 .event small{font-size:13px;color:#516584;flex:none}
@@ -60,7 +60,7 @@ dialog{border:none;border-radius:22px;padding:34px;width:min(92%,480px);color:in
 .grid{gap:14px}
 .card>div{padding:18px}
 .card .arr{display:none}
-.split{grid-template-columns:1fr;gap:42px}
+
 .scene{width:63%;object-position:79% center}
 .intro p{font-size:17px}
 .person small{padding:0}
@@ -110,9 +110,9 @@ dialog{border:none;border-radius:22px;padding:34px;width:min(92%,480px);color:in
 .person h3{margin:10px 0 0}
 .person h3 span{font-size:.77em;font-weight:650}
 .person p{font-size:15px;max-width:34ch;margin:14px auto 0;text-wrap:balance}
-.person .arr,.card.person .arr{display:flex;top:15px;right:15px;color:#114baf;background:#ffffffed;box-shadow:0 2px 9px #132f591a}
+
 .person{position:relative}
-.person:hover .arr{color:white;background:var(--blue)}
+
 .person:hover img{filter:brightness(1.025)}
 #profile{--pad:clamp(20px,4vw,36px);width:min(94%,534px);max-height:94dvh;padding:0;text-align:center;border-radius:30px;box-shadow:0 24px 90px #05183840;overscroll-behavior:contain}
 #profile[open]{animation:appear .24s ease-out}
@@ -152,7 +152,7 @@ dialog{border:none;border-radius:22px;padding:34px;width:min(92%,480px);color:in
 @media(prefers-reduced-motion:reduce){#profile[open]{animation:none}}
 .hero h1,.hero p,.about p,dialog p,.inner p{white-space:pre-line}
 .hero h1,.hero p{max-width:52%;overflow-wrap:anywhere}
-.card,.tile,.grid>*,.split>*,dialog,.event{min-width:0;overflow-wrap:anywhere}
+.card,.tile,.grid>*,dialog,.event{min-width:0;overflow-wrap:anywhere}
 .person h3 span{display:block;margin-top:5px}
 .person img{object-position:center 6%}
 .person img.office{object-position:center 35%}
@@ -284,3 +284,17 @@ dialog h3{margin-right:26px}
   .club-next{flex-wrap:wrap;justify-content:flex-start}
   .club-next span{width:100%}
 }
+#leaders .person .arr{
+ display:flex;width:36px;height:36px;top:14px;right:14px;border-radius:13px;
+ border:1px solid #ffffff85;color:white;
+ background:linear-gradient(140deg,#ffffff36,transparent 58%),rgba(28,55,90,.39);
+ -webkit-backdrop-filter:blur(14px) saturate(135%);backdrop-filter:blur(14px) saturate(135%);
+ box-shadow:inset 0 1px 1px #ffffff42,0 3px 10px #0e294922;
+ transition:background-color .25s,box-shadow .25s;
+}
+#leaders .arr svg{width:21px;height:21px;filter:drop-shadow(0 1px 2px #09255042)}
+#leaders .arr path{transition:transform .25s}
+#leaders .person:is(:hover,:focus-visible) .arr{background-color:rgba(9,65,152,.72);box-shadow:inset 0 1px 1px #ffffff57,0 4px 14px #0e294935}
+#leaders .person:is(:hover,:focus-visible) .arr path:first-child{transform:translate(1.5px,-1.5px)}
+#leaders .person:is(:hover,:focus-visible) .arr path:last-child{transform:translate(-1.5px,1.5px)}
+@media(prefers-reduced-motion:reduce){#leaders .arr path,#leaders .person:is(:hover,:focus-visible) .arr path{transition:none;transform:none}}
