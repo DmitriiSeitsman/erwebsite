@@ -9,11 +9,35 @@ import {Agenda} from './agenda'
 import {Leadership} from './leadership'
 import {Clubs} from './clubs'
 
+// Run during HTML parsing, before the browser restores the previous viewport.
+// Client-side transitions and history traversal keep their normal scroll handling.
+const initialScroll = `(() => {
+  const nav = performance.getEntriesByType('navigation')[0]
+  if (location.hash || nav?.type === 'back_forward') return
+  const previous = history.scrollRestoration
+  if (previous) history.scrollRestoration = 'manual'
+  const input = new AbortController()
+  const cancel = () => input.abort()
+  for (const type of ['pointerdown','touchstart','wheel','keydown','pagehide']) {
+    addEventListener(type, cancel, { passive: true, signal: input.signal })
+  }
+  addEventListener('pageshow', event => {
+    requestAnimationFrame(() => {
+      if (!event.persisted && !location.hash && !input.signal.aborted) {
+        window.scrollTo({top: 0, left: 0, behavior: 'instant'})
+      }
+      cancel()
+      if (previous) history.scrollRestoration = previous
+    })
+  }, { once: true })
+})()`
+
 export default function Home(){
   const home=settings('home'),contacts=settings('contacts')
   const [title,...subtitle]=home.title.split('\n')
   const groups=[['districts','Районы'],['documents','Документы']] as const
   return <>
+    <script dangerouslySetInnerHTML={{__html:initialScroll}}/>
     <section className="hero">
       <div className="wrap intro">
         <div className="loc"><MapPin/>{contacts.title}</div>
