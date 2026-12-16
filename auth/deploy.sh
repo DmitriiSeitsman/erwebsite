@@ -69,11 +69,38 @@ if ! grep -Fxq "EDITOR_ORIGIN=https://$host" "$envfile"; then
   grep -q '^EDITOR_ORIGIN=' "$envfile" && fail 'EDITOR_ORIGIN mismatch'
   printf 'EDITOR_ORIGIN=https://%s\n' "$host" >> "$envfile"
 fi
-install -m 644 auth/{api,editor,server}.mjs "$release/auth/"
+install -m 644 auth/{api,editor,server,publish}.mjs "$release/auth/"
 install -m 644 src/model.ts "$release/src/"
 previous=$(readlink "$base/current" || true)
 backup=$(mktemp)
 if [[ -f $unit ]]; then cp "$unit" "$backup"; fi
+# Migrate the original anonymous Docker unit once. Match PID, command and bind mount.
+if [[ -f $unit && $(sha256sum "$unit" | cut -d' ' -f1) == a4369b26af1533cd9382f162a30719e13ac33ed8feffb073a092a24550cbe718 ]]; then
+  cid=''
+  if [[ -n $(ss -H -ltn 'sport = :4187') ]]; then
+    pid=$(ss -H -ltnp 'sport = :4187' | sed -nE 's/.*pid=([0-9]+),.*/\1/p')
+    [[ $pid =~ ^[0-9]+$ ]] || fail 'Не удалось определить процесс'
+    if [[ -x /usr/bin/docker ]]; then
+      for candidate in $(docker ps --no-trunc -q); do
+        [[ $(docker inspect -f '{{.State.Pid}}' "$candidate") == "$pid" ]] || continue
+        [[ $(docker inspect -f '{{json .Config.Cmd}}' "$candidate") == '["node","auth/server.mjs"]' ]] || continue
+        sourcepath=$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/app"}}{{.Source}}{{end}}{{end}}' "$candidate")
+        [[ $sourcepath == "$base/current" || $sourcepath =~ ^/opt/erwebsite-auth/releases/[0-9a-f]{40}$ ]] || continue
+        cid=$candidate
+      done
+      [[ -n $cid ]] || fail 'Владелец порта не подтверждён. Контейнеры не тронуты'
+    else
+      fail 'Docker missing'
+    fi
+  fi
+  systemctl stop erwebsite-auth
+  trap 'systemctl start erwebsite-auth || true' EXIT
+  if [[ -n $cid ]] && docker inspect "$cid" >/dev/null 2>&1; then
+    docker stop --time 10 "$cid" >/dev/null || ! docker inspect "$cid" >/dev/null 2>&1
+  fi
+  [[ -z $(ss -H -ltn 'sport = :4187') ]] || fail 'Port still in use'
+  trap - EXIT
+fi
 if [[ $runtime == host ]]; then
   install -m 644 auth/erwebsite-auth.service "$unit"
 else
@@ -82,8 +109,9 @@ fi
 ln -sfn "$release" "$base/current"
 systemctl daemon-reload
 systemctl enable erwebsite-auth
-if ! systemctl restart erwebsite-auth || ! curl -fsS --retry 8 --retry-connrefused --retry-delay 1 http://127.0.0.1:4187/health | grep -qx erwebsite-auth; then
+if ! systemctl restart erwebsite-auth || ! curl -fsS --retry 8 --retry-connrefused --retry-delay 1 http://127.0.0.1:4187/health/publish | grep -qx erwebsite-publish-v2; then
   if [[ -n $previous && -s $backup ]]; then
+    systemctl stop erwebsite-auth || true
     cp "$backup" "$unit"
     ln -sfn "$previous" "$base/current"
     systemctl daemon-reload

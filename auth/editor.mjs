@@ -5,17 +5,22 @@ export class Failure extends Error {
   constructor(status,message){super(message);this.status=status}
 }
 export const denied=()=>new Failure(403,'Нужны права записи в erwebsite и установленное приложение GitHub.')
-const conflict=()=>new Failure(409,'Ветка editorial изменилась. Сохраните черновик и сверьте версии.')
+const conflict=()=>new Failure(409,'Версия в редакции обновилась. Откройте черновик и сравните текст с текущей версией.')
 const encode=text=>btoa(Array.from(new TextEncoder().encode(text),n=>String.fromCharCode(n)).join(''))
 export function github(token){
   return async(path,method='GET',body)=>{
     const res=await fetch('https://api.github.com'+path,{
-      method,headers:{Authorization:'Bearer '+token,'User-Agent':'erwebsite-editor',Accept:'application/vnd.github+json','Content-Type':'application/json'},
+      signal:AbortSignal.timeout(20000),method,headers:{Authorization:'Bearer '+token,'User-Agent':'erwebsite-editor',Accept:'application/vnd.github+json','Content-Type':'application/json'},
       redirect:'error',body:body?JSON.stringify(body):undefined
     })
     if(res.status===401)throw new Failure(401,'Сессия истекла. Войдите снова.')
     if([403,404].includes(res.status))throw denied()
-    if([409,422].includes(res.status))throw conflict()
+    if([405,409,422].includes(res.status)){
+      if(path.endsWith('/pulls'))throw new Failure(409,'GitHub не создал запрос на публикацию. Проверьте открытые запросы и изменения в редакции.')
+      if(path.endsWith('/merge'))throw new Failure(409,'GitHub отклонил слияние. Откройте PR и проверьте обязательные проверки.')
+      if(path.includes('/git/refs/'))throw conflict()
+      throw new Failure(409,'GitHub отклонил операцию ('+res.status+'). Проверьте изменения через «Сравнить ветки».')
+    }
     if(!res.ok)throw new Failure(502,'GitHub временно недоступен.')
     return res.json()
   }
@@ -33,10 +38,11 @@ async function readRow(api,file){
   if(data.slug!==slug||validate({group,data}))throw conflict()
   return {group,data}
 }
-export async function editorial(api,save){
+export async function editorial(api,save,expected){
   await permission(api)
   const git=(path,method,body)=>api(repo+'/git/'+path,method,body)
   const head=(await git('ref/heads/editorial')).object.sha
+  if(expected&&expected!==head)throw conflict()
   const base=(await git('commits/'+head)).tree.sha
   const tree=await git('trees/'+base+'?recursive=1')
   if(tree.truncated)throw conflict()
@@ -66,6 +72,7 @@ export async function editorial(api,save){
   const path='content/'+keyFor(save)+'.json'
   const old=rows.find(f=>f.path===path)
   const prior=old?(await readRow(api,old)).data:undefined
+  if(expected&&prior&&JSON.stringify(prior)===JSON.stringify(save.data))return {sha:head}
   if(JSON.stringify(prior)!==JSON.stringify(save.base))throw conflict()
   if(JSON.stringify(prior)===JSON.stringify(save.data))throw new Failure(400,'Изменений нет.')
   const changes=[]
@@ -89,5 +96,5 @@ export async function editorial(api,save){
   const next=await git('trees','POST',{base_tree:base,tree:changes})
   const commit=await git('commits','POST',{message:'Update '+keyFor(save)+' via admin',tree:next.sha,parents:[head]})
   await git('refs/heads/editorial','PATCH',{sha:commit.sha,force:false})
-  return {saved:true}
+  return {saved:true,sha:commit.sha}
 }

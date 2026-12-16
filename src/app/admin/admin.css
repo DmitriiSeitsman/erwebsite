@@ -132,3 +132,13 @@
   .desk .bar .gh-auth{padding:10px}
   .desk .bar .gh-auth span{position:absolute;clip-path:inset(100%);height:1px;width:1px;overflow:hidden}
 }
+.desk .publication{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#e8f1ff;color:#113871;border-radius:16px;padding:16px 20px;margin-bottom:18px;position:sticky;top:6px;z-index:3;overflow-wrap:anywhere}
+.publication div{flex:1 1 200px;min-width:0}
+.publication small{display:block;margin-top:4px}
+.desk .publication a{font-weight:700;text-decoration:underline}
+.desk .publication.done{background:#e2f8ee;color:#10563a}
+.desk .publication.problem{background:#fff1ec;color:#912e1d}
+.desk .revisions{background:#fff8e9;overflow-wrap:anywhere;margin:16px 0}
+.desk .revisions p{white-space:pre-wrap}
+.desk .revisions button{color:#0645bb;background:white;border:1px solid #b1cafb;margin:8px 0;max-width:100%}
+.desk .buttons button:disabled{cursor:not-allowed}
