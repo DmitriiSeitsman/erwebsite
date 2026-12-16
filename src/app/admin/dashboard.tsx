@@ -1,7 +1,7 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
 
-import {LogOut,Send} from 'lucide-react'
+import {LogOut,Send,LoaderCircle,CircleAlert} from 'lucide-react'
 import {request,site,closePanel} from './github'
 import {LayoutGrid,House,Newspaper,CalendarDays,Layers,Users,MapPin,Image as Picture,FileText,Settings,ExternalLink,Search,Plus,ChevronDown,ArrowRight,Pencil,Clock,Menu,X,Ellipsis,FilePenLine,Eye,Save,Download,GitPullRequest,ArrowLeft,Trash2,Check,LockKeyhole} from 'lucide-react'
 import {Mark} from '../art'
@@ -16,7 +16,7 @@ const tabs=[
   ['drafts','Черновики',FilePenLine],['settings','Настройки',Settings]
 ] as const
 type Tab=typeof tabs[number][0] | 'all'
-type Publication={key:string;active:boolean;message:string;pr?:number;success?:boolean;merged?:boolean}
+type Publication={key:string;title?:string;step?:number;retry?:boolean;code?:string;active:boolean;message:string;pr?:number;success?:boolean;merged?:boolean}
 type Draft=Row & {base?:Entry; photo?:string}
 
 const repo='https://github.com/DmitriiSeitsman/erwebsite'
@@ -24,6 +24,27 @@ const names:Record<string,string>={'0':'Форум','1':'Волонтёры','2'
 const fmt=(n:Entry)=>n.date?dateLabel(n.date):'Без даты'
 const byDate=(a:Row,b:Row)=>(b.data.date||'').localeCompare(a.data.date||'')
 const same=(a?:Entry,b?:Entry)=>JSON.stringify(a)===JSON.stringify(b)
+
+const stages=['Подготовка','Сохранение','Проверка','Публикация','Обновление']
+function Progress({job,close,retry}:{job:Publication;close:()=>void;retry?:()=>void}){
+  const step=job.success?5:job.step||1
+  const completed=job.success?5:step-1
+  return <section className={'release '+(job.active?'working':job.success?'finished':'interrupted')} aria-label="Публикация">
+    <div className="releaseTop">
+      <span className="releaseIcon" aria-hidden="true">{job.active?<LoaderCircle/>:job.success?<Check/>:<CircleAlert/>}</span>
+      <div role="status"><strong>{job.message}</strong>
+        <small>{job.title}{job.code&&' · Код '+job.code}</small></div>
+      {job.active?<b>{step} из 5</b>:<>
+        {(job.success||job.merged)&&<a href={site} target="_blank" rel="noopener">Открыть сайт <ExternalLink/></a>}
+        {job.retry&&retry&&<button onClick={retry}>Повторить</button>}
+        <button aria-label="Закрыть сообщение" onClick={close}><X/></button></>}
+    </div>
+    <div className="releaseTrack" role="progressbar" aria-label="Завершено этапов" aria-valuenow={completed} aria-valuemin={0} aria-valuemax={5}>
+      {stages.map((label,i)=><div key={label} className={i<completed?'passed':i===step-1?'now':''}>
+        <i/>{label}</div>)}
+    </div>
+  </section>
+}
 
 export default function Dashboard({published:original,photos,initial}:{published:Row[];photos:string[];initial?:{job?:Publication;login:string;id:string;rows:Row[];images:Record<string,string>}}){
   const user=initial?.login
@@ -107,7 +128,7 @@ export default function Dashboard({published:original,photos,initial}:{published
       try{
         current=(await request('/session')).job
         if(stopped)return
-        if(!current){setJob(undefined);setNotice('Проверьте статус в GitHub Actions.');return}
+        if(!current){setJob(undefined);setNotice('Обновите страницу для проверки статуса.');return}
         if(!current.active){
           const key=current.key
           const fresh=await request('/editor')
@@ -136,9 +157,9 @@ export default function Dashboard({published:original,photos,initial}:{published
         }
         setNotice('Нет связи с редакцией. Повторяем проверку статуса…')
       }
-      timer=window.setTimeout(poll,5000)
+      timer=window.setTimeout(poll,2200)
     }
-    timer=window.setTimeout(poll,2500)
+    timer=window.setTimeout(poll,1000)
     return ()=>{stopped=true;clearTimeout(timer)}
   },[job?.active])
 
@@ -147,7 +168,7 @@ export default function Dashboard({published:original,photos,initial}:{published
     setBusy(true)
     try{
       const result=await request('/logout')
-      if(!result.revoked)alert('Вы вышли из панели. GitHub не подтвердил отзыв токена.')
+      if(!result.revoked)alert('Вы вышли из панели. Завершение сессии у поставщика входа не подтверждено.')
       new BroadcastChannel('editor-access').postMessage('logout')
       closePanel()
     }catch{setNotice('Выход не подтверждён. Повторите попытку.');setBusy(false)}
@@ -290,8 +311,8 @@ export default function Dashboard({published:original,photos,initial}:{published
     {menu&&<button className="shade" aria-label="Закрыть меню" onClick={()=>setMenu(false)}/>}
     <aside className={menu?'expanded':''}>{logo}
       {tabs.map(([id,label,Icon])=><button key={id} className={tab===id?'active':''} onClick={()=>go(id)}><Icon/>{label}</button>)}
-      <a href={repo+'/settings/access'} target="_blank" rel="noopener"><Users/>Доступ в GitHub <ExternalLink size={14}/></a>
-      <div className="account"><LockKeyhole/><div>{user?'@'+user:connected?'Редактор · Mac':'Локальные черновики'}<small>{connected?'Ветка editorial':'Только в этом браузере'}</small></div></div>
+      {!user&&<a href={repo+'/settings/access'} target="_blank" rel="noopener"><Users/>Доступ в GitHub <ExternalLink size={14}/></a>}
+      <div className="account"><LockKeyhole/><div>{user?'@'+user:connected?'Редактор · Mac':'Локальные черновики'}<small>{user?'Редактор сайта':connected?'Ветка editorial':'Только в этом браузере'}</small></div></div>
     </aside>
     <div className="workspace">
       <div className="bar">
@@ -302,14 +323,8 @@ export default function Dashboard({published:original,photos,initial}:{published
         <a className="visit" target="_blank" href={site}><ExternalLink/><span>Открыть сайт</span></a>
       </div>
       <div className="canvas">
-        {job&&<div role="status" className={'publication '+(job.active?'pending':job.success?'done':'problem')}>
-          <div><strong>{job.message}</strong><small>{job.key}</small></div>
-          {!job.active&&!job.success&&<a href={repo+'/compare/main...editorial'} target="_blank" rel="noopener">Сравнить ветки</a>}
-          {job.pr&&<a href={repo+'/pull/'+job.pr} target="_blank" rel="noopener">PR #{job.pr}</a>}
-          {job.success?<a href={site} target="_blank" rel="noopener">Открыть сайт</a>:
-            job.pr&&<a href={repo+'/actions'} target="_blank" rel="noopener">Сборки</a>}
-          {!job.active&&<button aria-label="Закрыть сообщение" onClick={()=>setJob(undefined)}><X/></button>}
-        </div>}
+        {sending&&edit&&<Progress job={{active:true,step:1,key:keyFor(edit),title:edit.data.title,message:'Готовим материал…'}} close={()=>{}}/>}
+        {job&&<Progress job={job} close={()=>setJob(undefined)} retry={edit&&keyFor(edit)===job.key&&!outdated&&!pendingOther?publish:undefined}/>}
         {notice&&<div className="notice" role="status">{notice}<button onClick={()=>setNotice('')} aria-label="Закрыть"><X/></button></div>}
         <div inert={sending||!!job?.active}>
         {edit&&d?<div className="editing">
@@ -360,10 +375,10 @@ export default function Dashboard({published:original,photos,initial}:{published
           <div className="buttons">
             {user&&<button disabled={busy||!!outdated||!!pendingOther} className="primary" onClick={publish}><Send/>{sending||job?.active?'Публикуем…':'Опубликовать'}</button>}
             <button disabled={busy} className={user?'':'primary'} onClick={saveDraft}><Save/>Сохранить черновик</button>
-            <button disabled={busy} onClick={()=>{const error=validate(edit);setNotice(error);setTransfer(!error)}}><GitPullRequest/>В редакцию</button>
+            {user?<a download={d.slug+'.draft.json'} href={'data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(edit))}><Download/>Скачать копию</a>:<button disabled={busy} onClick={()=>{const error=validate(edit);setNotice(error);setTransfer(!error)}}><GitPullRequest/>В редакцию</button>}
             {find(edit,drafts)&&<button aria-label="Удалить черновик" onClick={()=>{if(confirm('Удалить локальный черновик?')&&persist(drafts.filter(r=>keyFor(r)!==keyFor(edit)))){setEdit(null);setDirty(false);setTab('drafts');setNotice('')}}}><Trash2/>Удалить черновик</button>}
           </div>
-          {transfer&&<div className="handover">
+          {!user&&transfer&&<div className="handover">
             <b>Ветка editorial публичная. Передавайте только согласованные материалы.</b>
             <a download={d.slug+'.draft.json'} href={'data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(edit))}><Download/>Скачать черновик с обложкой</a>
             {connected?<button className="primary" disabled={busy} onClick={()=>sync(edit)}><Check/>{busy?'Сохранение…':'Записать в editorial'}</button>:
@@ -402,8 +417,8 @@ export default function Dashboard({published:original,photos,initial}:{published
               <span>{r.data.title}<small><Clock size={15}/> {r.data.time} МСК · {r.data.venue}</small></span>
             </button>):<button onClick={()=>create('events')}><Plus/>Добавить первое событие</button>}</div>
           </div>}
-          <div className="foot"><span>{user?'@'+user+' · Ветка editorial':connected?'Запись в editorial доступна на этом Mac.':'Черновики видны только в этом браузере. Для публикации нужны права GitHub.'}</span>
-            <a href={repo+'/compare/main...editorial'} target="_blank" rel="noopener">Проверить изменения <ExternalLink/></a></div>
+          {!user&&<div className="foot"><span>{user?'@'+user+' · Ветка editorial':connected?'Запись в editorial доступна на этом Mac.':'Черновики видны только в этом браузере. Для публикации нужны права GitHub.'}</span>
+            <a href={repo+'/compare/main...editorial'} target="_blank" rel="noopener">Проверить изменения <ExternalLink/></a></div>}
         </>}
       </div>
     </div></div>
