@@ -14,7 +14,14 @@ export function github(token){
       redirect:'error',body:body?JSON.stringify(body):undefined
     })
     if(res.status===401)throw new Failure(401,'Сессия истекла. Войдите снова.')
-    if([403,404].includes(res.status))throw denied()
+    if([403,404,429].includes(res.status)){
+      const limited=res.status===429||res.headers.get('x-ratelimit-remaining')==='0'||res.headers.has('retry-after')
+      const error=limited?new Failure(429,'Слишком много запросов. Повторите через несколько минут.'):denied()
+      error.operation=method+' '+path.slice(repo.length).split('?')[0]
+      error.http=res.status
+      error.required=res.headers.get('x-accepted-github-permissions')||''
+      throw error
+    }
     if([405,409,422].includes(res.status)){
       if(path.endsWith('/pulls'))throw new Failure(409,'GitHub не создал запрос на публикацию. Проверьте открытые запросы и изменения в редакции.')
       if(path.endsWith('/merge'))throw new Failure(409,'GitHub отклонил слияние. Откройте PR и проверьте обязательные проверки.')
