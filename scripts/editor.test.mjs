@@ -6,7 +6,7 @@ import {readFileSync,mkdtempSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {load,publish,Invalid} from './editor-git.mjs'
-import {validate} from '../src/model.ts'
+import {validate,byOrder} from '../src/model.ts'
 test('Reject unsafe paths, protocols and invalid dates',()=>{
   const data={title:'Документ',body:'Документ',slug:'doc',url:'https://example.org'}
   assert.equal(validate({group:'documents',data}),'')
@@ -38,4 +38,13 @@ test('Isolated editorial push, cover, stale edits and main protection',async()=>
     assert.equal(git('rev-parse','main'),git('rev-parse','origin/main'))
     assert.equal(git('status','--porcelain'),'')
   }finally{process.chdir(start);rmSync(tmp,{recursive:true,force:true})}
+})
+
+test('Leadership requires a role, position and uploaded portrait, with numeric ordering',()=>{
+  const data={title:'Фамилия Имя Отчество',slug:'profile',summary:'Руководитель',body:'Должность',cover:'media-'+'a'.repeat(24),order:'2'}
+  assert.equal(validate({group:'team',data}),'')
+  for(const patch of [{summary:' '},{body:''},{cover:'neva'},{cover:'media-invalid'},{order:'0'},{order:'1000'}]){
+    assert.ok(validate({group:'team',data:{...data,...patch}}))
+  }
+  assert.deepEqual([{...data,order:''},{...data,order:'10'},data].sort(byOrder).map(d=>d.order),['2','10',''])
 })

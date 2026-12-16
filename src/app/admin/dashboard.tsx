@@ -7,11 +7,11 @@ import {LayoutGrid,House,Newspaper,CalendarDays,Layers,Users,MapPin,Image as Pic
 import {Mark} from '../art'
 import {Skyline} from '../skyline'
 const imageUrl=(name:string)=>site+'images/'+(/^[012]$/.test(name)?'photo'+name:name)+'.webp'
-import {type Entry,type Row,type Group,sections,validate,keyFor,moscowDate,dateLabel,eventTime} from '../../model'
+import {type Entry,type Row,type Group,sections,byOrder,validate,keyFor,moscowDate,dateLabel,eventTime} from '../../model'
 
 const tabs=[
   ['overview','Обзор',LayoutGrid],['home','Главная страница',House],['news','Новости',Newspaper],
-  ['events','Мероприятия',CalendarDays],['directions','Направления',Layers],['team','Команда',Users],
+  ['events','Мероприятия',CalendarDays],['directions','Направления',Layers],['team','Руководство',Users],
   ['districts','Районы',MapPin],['media','Медиатека',Picture],['documents','Документы',FileText],
   ['drafts','Черновики',FilePenLine],['settings','Настройки',Settings]
 ] as const
@@ -286,6 +286,7 @@ export default function Dashboard({published:original,photos,initial}:{published
   const upcoming=rows.filter(r=>r.group==='events'&&eventTime(r.data)>=now).sort((a,b)=>eventTime(a.data)-eventTime(b.data))
   const visible=rows.filter(r=>q.trim()?Object.values(r.data).join(' ').toLowerCase().includes(q.trim().toLowerCase()):
     tab==='drafts'?find(r,drafts):tab==='all'||tab==='overview'?r.group!=='settings':r.group===tab)
+  if((tab==='team'||tab==='directions')&&!q.trim())visible.sort((a,b)=>byOrder(a.data,b.data))
   const overview=tab==='overview'&&!q.trim()&&!edit
   const heading=q.trim()?'Результаты поиска':tab==='all'?'Все материалы':tabs.find(t=>t[0]===tab)?.[1]
   function status(r:Row){
@@ -298,6 +299,7 @@ export default function Dashboard({published:original,photos,initial}:{published
   const d=edit?.data
   const home=edit?.group==='settings'&&d?.slug==='home'
   const contacts=edit?.group==='settings'&&!home
+  const leader=edit?.group==='team'
   const news=edit?.group==='news'
   const event=edit?.group==='events'
   function field(key:keyof Entry,label:string,type='text',required=true){
@@ -338,20 +340,21 @@ export default function Dashboard({published:original,photos,initial}:{published
             {d.cover&&<img src={edit.photo||source(d.cover)} alt=""/>}<p>{d.body}</p>
             {[d.url,d.regional,d.federal].map((url,i)=>url&&<p key={i}>{url}</p>)}</div>:
           <div className="fields">
-            {field('title',contacts?'Регион':home?'Название на баннере':'Название',home?'area':'text')}
+            {field('title',leader?'Фамилия, имя и отчество':contacts?'Регион':home?'Название на баннере':'Название',home?'area':'text')}
             {!home&&!contacts&&field('slug','Адрес · латиница, цифры и дефисы')}
+            {leader&&<>{field('summary','Роль в движении')}{field('order','Порядок показа (1–999)','number',false)}</>}
             {(news||event)&&field('date','Дата','date',event)}
             {event&&<>{field('time','Время · Москва','time')}{field('venue','Место встречи')}</>}
             {(news||home)&&field('summary',home?'Подзаголовок':'Анонс','area')}
-            {field('body',home?'О движении':contacts?'Контакты для подвала':'Текст','area',!contacts)}
+            {field('body',leader?'Должность и организация':home?'О движении':contacts?'Контакты для подвала':'Текст','area',!contacts)}
             {contacts&&<>{field('regional','Региональное отделение','url')}{field('federal','Федеральный сайт','url')}</>}
             {['events','documents','team','districts'].includes(edit.group)&&field('url','Ссылка HTTPS','url',false)}
             {(news||home||['team','districts','documents'].includes(edit.group))&&<div>
-              <b>Обложка</b>
-              <div className="choices">{media.map(id=><button className={d.cover===id?'selected':''} key={id} onClick={()=>update({cover:id},'')}><img alt={names[id]||id} src={source(id)}/></button>)}</div>
+              <b>{leader?'Портрет':'Обложка'}</b>
+              <div className="choices">{media.filter(id=>!leader||id.startsWith('media-')).map(id=><button className={d.cover===id?'selected':''} key={id} onClick={()=>update({cover:id},'')}><img alt={names[id]||id} src={source(id)}/></button>)}</div>
               {edit.photo&&<img className="uploaded" src={edit.photo} alt="Загруженное фото"/>}
-              <label>Загрузить фотографию<input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={e=>upload(e.target.files?.[0])}/></label>
-              {d.cover&&<button onClick={()=>update({cover:''},'')}>Убрать обложку</button>}
+              <label>{leader?'Загрузить портрет':'Загрузить фотографию'}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={e=>upload(e.target.files?.[0])}/></label>
+              {d.cover&&<button onClick={()=>update({cover:''},'')}>{leader?'Убрать портрет':'Убрать обложку'}</button>}
             </div>}
           </div>}
           {outdated&&currentRow&&<div className="box revisions" role="alert">
@@ -359,7 +362,7 @@ export default function Dashboard({published:original,photos,initial}:{published
             <p>Ваш текст остался в форме. Проверьте отличия перед публикацией.</p>
             {Object.keys({...currentRow.data,...edit.data}).map(name=>{
               const field=name as keyof Entry
-              const labels:Record<string,string>={title:'Название',body:'Текст',summary:'Анонс',date:'Дата',time:'Время',cover:'Обложка',venue:'Место',url:'Ссылка',regional:'Региональная ссылка',federal:'Федеральная ссылка'}
+              const labels:Record<string,string>={order:'Порядок показа',title:'Название',body:'Текст',summary:'Анонс',date:'Дата',time:'Время',cover:'Обложка',venue:'Место',url:'Ссылка',regional:'Региональная ссылка',federal:'Федеральная ссылка'}
               return currentRow.data[field]!==edit.data[field]&&<div key={name}>
                 <strong>{labels[name]||name}</strong>
                 <p>В редакции — {currentRow.data[field]||'пусто'}</p><p>У вас — {edit.data[field]||'пусто'}</p>

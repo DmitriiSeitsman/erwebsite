@@ -7,10 +7,9 @@ export function Mark() {
 }
 
 export function Ribbon() {
-  return <svg className="ribbon" viewBox="0 0 1440 170" preserveAspectRatio="none" aria-hidden>
-    <path fill="#fff" d="M0 168H410C690 168 890 139 1080 80S1330 10 1440 7V170H0Z"/>
-    <path fill="#0756d9" d="M465 167C740 151 866 170 1100 102S1350 41 1440 42V140Q1190 116 1020 152Z"/>
-    <path fill="#f3223b" d="M451 168C741 153 864 187 1110 126S1340 74 1440 79V154L800 170Z"/>
-    <path fill="white" d="M0 166C680 166 933 184 1120 149S1330 107 1440 117V170H0Z"/>
-  </svg>
+  return <svg className="wave" viewBox="0 0 1440 150" preserveAspectRatio="none" aria-hidden="true">
+<path fill="white" d="M0 148C410 147 800 164 1080 83S1360 11 1440 7V150H0Z"/>
+<path fill="#0956df" d="M370 150C840 147 890 156 1120 92S1350 33 1440 34V150Z"/>
+<path fill="#ed1938" d="M460 150C875 146 962 156 1160 101S1360 60 1440 61V150Z"/>
+<path fill="white" d="M0 147C765 141 960 169 1180 119Q1340 81 1440 91V150H0Z"/></svg>
 }
